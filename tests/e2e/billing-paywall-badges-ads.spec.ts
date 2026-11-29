@@ -16,6 +16,7 @@ async function loginAsMockStudent(page: Page): Promise<void> {
 
   expect(loginRes.status()).toBe(200);
   await expect(page).toHaveURL(/\/dashboard\/student/, { timeout: 15_000 });
+  await expect(page.locator('a[href="/projects/new"]').first()).toBeVisible({ timeout: 15_000 });
   await page.waitForLoadState('networkidle');
 }
 
@@ -49,29 +50,26 @@ async function publishMinimalProject(page: Page, title: string): Promise<void> {
   await expect(page).toHaveURL(/\/projects\/proj-mock-/, { timeout: 15_000 });
 }
 
-test.describe('Collab47 Pay-Per-Project (₹89 from 3rd), Billing, Badges & AdSense E2E', () => {
-  test('1. 2 free projects succeed -> 3rd project hits ₹89 upfront paywall -> UPI unlocks form -> receipt linked on /membership', async ({
+test.describe('Collab47 Pay-Per-Project (₹89 from 2nd), Billing, Badges & AdSense E2E', () => {
+  test('1. 1 free project succeeds -> 2nd project hits ₹89 upfront paywall -> UPI unlocks form -> receipt linked on /membership', async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     await installMockCollab47Api(page);
     const monitor = attachBrowserErrorMonitor(page);
 
     await loginAsMockStudent(page);
 
-    // Project #1 (Free 1 of 2)
-    await page.goto('/projects/new', { waitUntil: 'networkidle' });
-    await expect(page.getByText(/Free Project 1 of 2/i)).toBeVisible();
+    // Project #1 (Free 1 of 1) — open via dashboard CTA to avoid Vite cold-start navigation race
+    await page.locator('a[href="/projects/new"]').first().click();
+    await expect(page).toHaveURL(/\/projects\/new/, { timeout: 15_000 });
+    await expect(page.getByText(/Free Project 1 of 1/i)).toBeVisible();
     await publishMinimalProject(page, 'Free Project One — Micro-Satellite Telemetry');
 
-    // Project #2 (Free 2 of 2)
+    // Project #2 -> Must display upfront ₹89 paywall BEFORE project form
     await page.goto('/projects/new', { waitUntil: 'networkidle' });
-    await expect(page.getByText(/Free Project 2 of 2/i)).toBeVisible();
-    await publishMinimalProject(page, 'Free Project Two — Smart Grid Inverter');
-
-    // Project #3 -> Must display upfront ₹89 paywall BEFORE project form
-    await page.goto('/projects/new', { waitUntil: 'networkidle' });
-    await expect(page.getByRole('heading', { name: /Unlock Project #3/i })).toBeVisible();
-    await expect(page.getByText('Free Project Quota Used (2 / 2)')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Unlock Project #2/i })).toBeVisible();
+    await expect(page.getByText('Free Project Quota Used (1 / 1)')).toBeVisible();
     await expect(page.locator('#proj-title')).toHaveCount(0);
 
     // Start ₹89 INR order & pay via UPI sandbox checkout
@@ -92,21 +90,21 @@ test.describe('Collab47 Pay-Per-Project (₹89 from 3rd), Billing, Badges & AdSe
 
     // Project editor form unlocks immediately with Paid Project Credit banner!
     await expect(page.getByText(/Paid Project Credit Unlocked/i)).toBeVisible();
-    await publishMinimalProject(page, 'Paid Project Three — Sovereign Quantum Sensor');
+    await publishMinimalProject(page, 'Paid Project Two — Sovereign Quantum Sensor');
 
-    // Navigate to repurposed /membership (Billing & Payments) and confirm receipt is linked to Project #3
+    // Navigate to repurposed /membership (Billing & Payments) and confirm receipt is linked to Project #2
     await page.goto('/membership', { waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { name: 'Billing & Payments' })).toBeVisible();
     await expect(page.getByText('Free Membership')).toHaveCount(0);
     await expect(page.getByText('Upgrade to Premium')).toHaveCount(0);
     await expect(page.getByText('₹89').first()).toBeVisible();
     await expect(
-      page.getByText('Used on: Paid Project Three — Sovereign Quantum Sensor'),
+      page.getByText('Used on: Paid Project Two — Sovereign Quantum Sensor'),
     ).toBeVisible();
 
-    // Check Badges tab: Project Pioneer, Serial Builder, Power Innovator & Visual Storyteller unlocked!
+    // Check Badges tab: Project Pioneer, Serial Builder & Visual Storyteller unlocked!
     await page.goto('/profile?tab=badges', { waitUntil: 'networkidle' });
-    await expect(page.getByText('Power Innovator')).toBeVisible();
+    await expect(page.getByText('Serial Builder')).toBeVisible();
     await expect(page.getByText('Visual Storyteller')).toBeVisible();
 
     monitor.assertClean();
@@ -122,7 +120,7 @@ test.describe('Collab47 Pay-Per-Project (₹89 from 3rd), Billing, Badges & AdSe
     await page.goto('/membership', { waitUntil: 'networkidle' });
 
     await expect(page.getByText('Pay-Per-Project · No Subscriptions')).toBeVisible();
-    await expect(page.getByText('0 / 2')).toBeVisible();
+    await expect(page.getByText('0 / 1')).toBeVisible();
     await expect(page.getByText('₹89').first()).toBeVisible();
 
     // Buy a project credit using NetBanking / Online Transfer rail

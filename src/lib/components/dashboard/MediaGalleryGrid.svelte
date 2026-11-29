@@ -5,84 +5,138 @@
   interface Props {
     items: ProjectMediaItem[];
     sourceProjectTitle?: string;
+    bleed?: boolean;
   }
 
-  let { items, sourceProjectTitle }: Props = $props();
+  let { items, sourceProjectTitle, bleed = false }: Props = $props();
+  let activeIndex = $state(0);
   let activeLightboxItem = $state<ProjectMediaItem | null>(null);
+
+  $effect(() => {
+    if (items.length > 0 && activeIndex >= items.length) {
+      activeIndex = 0;
+    }
+  });
+
+  const currentItem = $derived(items[activeIndex] ?? items[0] ?? null);
+
+  function showPrev(): void {
+    if (items.length <= 1) return;
+    activeIndex = (activeIndex - 1 + items.length) % items.length;
+  }
+
+  function showNext(): void {
+    if (items.length <= 1) return;
+    activeIndex = (activeIndex + 1) % items.length;
+  }
 </script>
 
-{#if items.length > 0}
-  <div class="flex flex-col gap-2">
+{#if currentItem}
+  <div class="flex flex-col">
+    <!-- YouTube 16:9 Cinema Stage × Instagram Swipeable Carousel -->
     <div
-      class="grid gap-2 {items.length === 1
-        ? 'grid-cols-1'
-        : items.length === 2
-          ? 'grid-cols-1 sm:grid-cols-2'
-          : 'grid-cols-2 sm:grid-cols-3'}"
+      class="group relative aspect-video w-full overflow-hidden bg-[#0B0617] {bleed
+        ? 'border-y border-slate-100'
+        : 'rounded-xl border border-slate-200'}"
     >
-      {#each items as item (item.id)}
-        <div
-          class="group relative overflow-hidden rounded-xl border border-slate-200 bg-slate-900 {items.length === 1
-            ? 'aspect-video max-h-[360px]'
-            : 'aspect-video'}"
+      {#if currentItem.kind === 'video'}
+        <!-- svelte-ignore a11y_media_has_caption -->
+        <video
+          src={currentItem.url}
+          controls
+          playsinline
+          preload="metadata"
+          class="h-full w-full bg-black object-contain"
+        ></video>
+      {:else}
+        <button
+          type="button"
+          class="block h-full w-full cursor-pointer border-0 bg-transparent p-0"
+          onclick={() => (activeLightboxItem = currentItem)}
+          aria-label="Inspect photo: {currentItem.title}"
         >
-          {#if item.kind === 'video'}
-            <!-- svelte-ignore a11y_media_has_caption -->
-            <video
-              src={item.url}
-              controls
-              playsinline
-              preload="metadata"
-              class="h-full w-full bg-slate-950 object-cover"
-            ></video>
+          <img
+            src={currentItem.url}
+            alt={currentItem.title}
+            loading="lazy"
+            class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
+          />
+        </button>
+      {/if}
+
+      <!-- Top-Left Media Type Pill (YouTube / Reels style) -->
+      <span
+        class="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[10px] font-bold tracking-wide text-white uppercase backdrop-blur-md"
+      >
+        <Icon name={currentItem.kind === 'video' ? 'video' : 'image'} size={11} />
+        <span>
+          {currentItem.kind === 'video'
+            ? 'Video'
+            : currentItem.isCover
+              ? 'Cover'
+              : 'Photo'}
+        </span>
+      </span>
+
+      <!-- Top-Right Instagram Carousel Counter Pill -->
+      {#if items.length > 1}
+        <span
+          class="pointer-events-none absolute top-3 right-3 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-bold tabular-nums text-white backdrop-blur-md"
+        >
+          {activeIndex + 1} / {items.length}
+        </span>
+
+        <!-- Left / Right Instagram Carousel Arrows -->
+        <button
+          type="button"
+          onclick={showPrev}
+          aria-label="Previous media"
+          class="absolute top-1/2 left-2.5 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white opacity-90 shadow-md backdrop-blur-xs transition hover:bg-black/85"
+        >
+          <Icon name="chevron-left" size={16} />
+        </button>
+        <button
+          type="button"
+          onclick={showNext}
+          aria-label="Next media"
+          class="absolute top-1/2 right-2.5 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white opacity-90 shadow-md backdrop-blur-xs transition hover:bg-black/85"
+        >
+          <Icon name="chevron-right" size={16} />
+        </button>
+      {/if}
+
+      <!-- Bottom Caption Bar (for images so it never overlaps native video controls) -->
+      {#if currentItem.kind !== 'video'}
+        <div
+          class="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/80 via-black/30 to-transparent px-3.5 pt-8 pb-2.5"
+        >
+          <span class="truncate text-[11px] font-medium text-white/95">
+            {currentItem.title}
+          </span>
+          {#if sourceProjectTitle}
             <span
-              class="pointer-events-none absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-slate-950/80 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase backdrop-blur-xs"
+              class="shrink-0 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-bold text-purple-200 backdrop-blur-xs"
             >
-              <Icon name="video" size={11} />
-              <span>Video</span>
-            </span>
-          {:else}
-            <button
-              type="button"
-              class="block h-full w-full cursor-pointer border-0 bg-transparent p-0"
-              onclick={() => (activeLightboxItem = item)}
-              aria-label="Inspect photo: {item.title}"
-            >
-              <img
-                src={item.url}
-                alt={item.title}
-                loading="lazy"
-                class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-              />
-            </button>
-            <span
-              class="pointer-events-none absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-slate-950/75 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase backdrop-blur-xs"
-            >
-              <Icon name="image" size={11} />
-              <span>{item.isCover ? 'Cover Photo' : 'Photo'}</span>
+              {sourceProjectTitle}
             </span>
           {/if}
-
-          <div
-            class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/80 via-slate-950/35 to-transparent px-2.5 pt-6 pb-2"
-          >
-            <span class="block truncate text-[11px] font-medium text-white/95">
-              {item.title}
-            </span>
-          </div>
         </div>
-      {/each}
+      {/if}
     </div>
 
-    {#if sourceProjectTitle}
-      <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-        <Icon name="layers" size={12} class="text-logo-green" />
-        <span>
-          Shared directly from project gallery:
-          <strong class="text-slate-700">{sourceProjectTitle}</strong>
-          ({items.filter((m) => m.kind === 'image').length} photos,
-          {items.filter((m) => m.kind === 'video').length} videos)
-        </span>
+    <!-- Instagram-Style Pagination Dots below Stage when Multiple Media Items -->
+    {#if items.length > 1}
+      <div class="flex items-center justify-center gap-1.5 pt-2.5">
+        {#each items as item, idx (item.id)}
+          <button
+            type="button"
+            onclick={() => (activeIndex = idx)}
+            aria-label="View media {idx + 1}"
+            class="h-1.5 cursor-pointer rounded-full transition-all {idx === activeIndex
+              ? 'w-5 bg-[#7C3AED]'
+              : 'w-1.5 bg-slate-300 hover:bg-slate-400'}"
+          ></button>
+        {/each}
       </div>
     {/if}
   </div>
@@ -90,7 +144,7 @@
 
 {#if activeLightboxItem}
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-4 backdrop-blur-sm"
     role="dialog"
     aria-modal="true"
     aria-label={activeLightboxItem.title}

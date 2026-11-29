@@ -1,6 +1,7 @@
 import { apiRequest } from './client';
 import type {
   AccountType,
+  AdditionalInfoItem,
   CreateEducationRequest,
   CreateExperienceRequest,
   CreateSkillRequest,
@@ -12,6 +13,7 @@ import type {
   ProfileEditorOptions,
   ProfileExpertise,
   ProfileVisibility,
+  SkillCategory,
   SkillItem,
   SocialLinkItem,
   SocialPlatformCode,
@@ -117,6 +119,14 @@ export const profileApi = {
     });
   },
 
+  updateEducation(id: string, payload: Partial<CreateEducationRequest>): Promise<EducationItem> {
+    return apiRequest<EducationItem>(`/profile/education/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: payload,
+      auth: true,
+    });
+  },
+
   deleteEducation(id: string): Promise<{ id: string; deleted: boolean }> {
     return apiRequest(`/profile/education/${encodeURIComponent(id)}`, {
       method: 'DELETE',
@@ -127,6 +137,14 @@ export const profileApi = {
   createExperience(payload: CreateExperienceRequest): Promise<ExperienceItem> {
     return apiRequest<ExperienceItem>('/profile/experiences', {
       method: 'POST',
+      body: payload,
+      auth: true,
+    });
+  },
+
+  updateExperience(id: string, payload: Partial<CreateExperienceRequest>): Promise<ExperienceItem> {
+    return apiRequest<ExperienceItem>(`/profile/experiences/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
       body: payload,
       auth: true,
     });
@@ -155,8 +173,46 @@ export const profileApi = {
     });
   },
 
+  syncSkills(skills: Array<{ category: SkillCategory; skillName: string }>): Promise<SkillItem[]> {
+    return apiRequest<SkillItem[]>('/profile/skills/sync', {
+      method: 'PUT',
+      body: { skills },
+      auth: true,
+    });
+  },
+
   deleteSkill(id: string): Promise<{ id: string; deleted: boolean }> {
     return apiRequest(`/profile/skills/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      auth: true,
+    });
+  },
+
+  createAdditionalInfo(payload: {
+    heading: string;
+    content: string;
+    displayOrder?: number;
+  }): Promise<AdditionalInfoItem> {
+    return apiRequest<AdditionalInfoItem>('/profile/additional-info', {
+      method: 'POST',
+      body: payload,
+      auth: true,
+    });
+  },
+
+  updateAdditionalInfo(
+    id: string,
+    payload: { heading?: string; content?: string; displayOrder?: number },
+  ): Promise<AdditionalInfoItem> {
+    return apiRequest<AdditionalInfoItem>(`/profile/additional-info/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: payload,
+      auth: true,
+    });
+  },
+
+  deleteAdditionalInfo(id: string): Promise<{ id: string; deleted: boolean }> {
+    return apiRequest(`/profile/additional-info/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       auth: true,
     });

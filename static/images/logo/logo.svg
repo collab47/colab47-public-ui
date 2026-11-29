@@ -1,6 +1,35 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Interlocking orange and green rings logo">
-  <circle cx="181" cy="256" r="119" fill="none" stroke="#ff7015" stroke-width="56"/>
-  <circle cx="334" cy="256" r="119" fill="none" stroke="#10b987" stroke-width="56"/>
-  <circle cx="256" cy="256" r="25" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="360" viewBox="0 0 512 360" role="img" aria-label="Collab47 interlocking orange and green link logo">
+  <!-- Left Tilted Orange Link (#D96200) -->
+  <g transform="translate(178 184) rotate(-45)">
+    <path
+      d="M 54 -68 L -54 -68 A 68 68 0 0 0 -54 68 L 54 68 A 68 68 0 0 0 112 32"
+      fill="none"
+      stroke="#D96200"
+      stroke-width="46"
+      stroke-linecap="butt"
+      stroke-linejoin="round"
+    />
+  </g>
+  <!-- Right Tilted Forest Green Link (#0E6027) -->
+  <g transform="translate(334 176) rotate(-45)">
+    <path
+      d="M -54 68 L 54 68 A 68 68 0 0 0 54 -68 L -54 -68 A 68 68 0 0 0 -112 -32"
+      fill="none"
+      stroke="#0E6027"
+      stroke-width="46"
+      stroke-linecap="butt"
+      stroke-linejoin="round"
+    />
+  </g>
+  <!-- Orange Over-Weave Segment (lower crossing) -->
+  <g transform="translate(178 184) rotate(-45)">
+    <path
+      d="M -10 68 L 54 68 A 68 68 0 0 0 112 32"
+      fill="none"
+      stroke="#D96200"
+      stroke-width="46"
+      stroke-linecap="butt"
+    />
+  </g>
 </svg>

@@ -21,6 +21,16 @@
   let activeOrder = $state<CreatePaymentOrderResponse | null>(null);
   let creatingOrder = $state(false);
 
+  function formatOrdinal(n: number): string {
+    const mod100 = n % 100;
+    if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+    const mod10 = n % 10;
+    if (mod10 === 1) return `${n}st`;
+    if (mod10 === 2) return `${n}nd`;
+    if (mod10 === 3) return `${n}rd`;
+    return `${n}th`;
+  }
+
   async function refreshQuota(): Promise<void> {
     loadingQuota = true;
     quotaError = null;
@@ -94,9 +104,11 @@
           Unlock Project #{quota.nextProjectNumber}
         </h1>
         <p class="mt-1 text-sm text-slate-600">
-          Every member gets <strong>{quota.freeProjectLimit} free projects</strong>. From the
-          {quota.freeProjectLimit + 1}rd project onwards, a one-time fee of
-          <strong>₹{quota.pricePerProjectInr}</strong> per project applies.
+          Every member gets
+          <strong>
+            {quota.freeProjectLimit} free {quota.freeProjectLimit === 1 ? 'project' : 'projects'}
+          </strong>. From the {formatOrdinal(quota.freeProjectLimit + 1)} project onwards, a
+          one-time fee of <strong>₹{quota.pricePerProjectInr}</strong> per project applies.
         </p>
       </div>
       <Button variant="outline" href="/projects">
@@ -194,8 +206,8 @@
             <span>
               Free Project {quota.freeProjectsUsed + 1} of {quota.freeProjectLimit} ·
               {quota.freeProjectsRemaining === 1
-                ? `Last free project (₹${quota.pricePerProjectInr}/project from 3rd onwards)`
-                : `${quota.freeProjectsRemaining} free projects left (₹${quota.pricePerProjectInr}/project from 3rd onwards)`}
+                ? `${quota.freeProjectLimit === 1 ? 'Your free project' : 'Last free project'} (₹${quota.pricePerProjectInr}/project from ${formatOrdinal(quota.freeProjectLimit + 1)} onwards)`
+                : `${quota.freeProjectsRemaining} free projects left (₹${quota.pricePerProjectInr}/project from ${formatOrdinal(quota.freeProjectLimit + 1)} onwards)`}
             </span>
           {:else}
             <span>

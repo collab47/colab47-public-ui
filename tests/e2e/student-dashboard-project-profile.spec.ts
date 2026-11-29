@@ -28,7 +28,7 @@ test.describe('Collab47 Dashboard E2E — Add Project, Multi-Role Profile, Badge
 
     await loginAsMockStudent(page);
 
-    await expect(page.getByRole('heading', { name: /Build • Share • Collaborate/i })).toBeVisible();
+    await expect(page.locator('section[aria-label="Dashboard key metrics"]')).toBeVisible();
     await expect(page.locator('a[href="/projects/new"]').first()).toBeVisible();
     await expect(page.getByText('Autonomous Solar Micro-Grid Controller').first()).toBeVisible();
     await expect(page.getByText('Publish first living workbench project').first()).toBeVisible();
@@ -55,8 +55,8 @@ test.describe('Collab47 Dashboard E2E — Add Project, Multi-Role Profile, Badge
     // Open Create Project wizard from Dashboard CTA
     await page.locator('a[href="/projects/new"]').first().click();
     await expect(page).toHaveURL(/\/projects\/new/);
-    await expect(page.getByText(/Free Project 1 of 2/i)).toBeVisible();
-    await expect(page.getByText(/₹89\/project from 3rd onwards/i)).toBeVisible();
+    await expect(page.getByText(/Free Project 1 of 1/i)).toBeVisible();
+    await expect(page.getByText(/₹89\/project from 2nd onwards/i)).toBeVisible();
     await expect(page.locator('#proj-title')).toBeVisible();
 
     // --- STEP 1: Core Identity (+ validation error detection) ---

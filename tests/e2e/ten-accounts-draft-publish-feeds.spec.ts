@@ -93,11 +93,14 @@ test.describe('Collab47 10-Account E2E (Password123@) — Save Drafts, Publish P
       await expect(page).toHaveURL(/\/projects\/proj-mock-/, { timeout: 15_000 });
       await expect(page.getByText(account.projectTitle).first()).toBeVisible();
 
-      // 3. Dashboard Feed: Open Composer via Hero "Share Post" -> Upload Cover & Publish Feed Post
+      // 3. Dashboard Feed: Open Composer via "New Post" -> Upload Cover & Publish Feed Post
       await page.goto(userDashboardUrl, { waitUntil: 'networkidle' });
-      const sharePostBtn = page.getByRole('button', { name: /Share Post/i }).first();
-      await expect(sharePostBtn).toBeVisible();
-      await sharePostBtn.click();
+      const newPostBtn = page.getByRole('button', { name: /New Post/i }).first();
+      await expect(newPostBtn).toBeVisible();
+      await newPostBtn.evaluate((el) =>
+        el.scrollIntoView({ block: 'center', behavior: 'instant' }),
+      );
+      await newPostBtn.click();
 
       await expect(page.locator('#dash-post-body')).toBeVisible();
       await page.locator('#dash-post-body').fill(account.feedPostBody);

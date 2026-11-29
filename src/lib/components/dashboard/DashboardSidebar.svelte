@@ -61,14 +61,6 @@
       icon: 'bookmark',
       count: $liveDashboardState.feed.filter((p) => p.isBookmarked).length,
     },
-    {
-      id: 'opportunities',
-      label: $t.dashboard.opportunities,
-      icon: 'briefcase',
-      count:
-        $dashboardState.opportunities.filter((o) => o.targetRoles.includes(userAccountRole)).length ||
-        $dashboardState.opportunities.length,
-    },
   ]);
 
   const workspaceLinks = $derived<
@@ -100,11 +92,7 @@
       await goto(userDashboardHref);
       return;
     }
-    if (tabId !== 'all') {
-      document.getElementById('workspace-feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 </script>
 

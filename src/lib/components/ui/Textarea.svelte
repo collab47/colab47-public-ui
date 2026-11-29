@@ -38,7 +38,7 @@
     </label>
     {#if maxlength}
       <span class="text-xs {nearLimit ? 'font-semibold text-rose-600' : 'text-slate-500'}">
-        {value.length} / {maxlength}
+        {value.length} / {maxlength} characters
       </span>
     {/if}
   </div>

@@ -81,7 +81,8 @@ export type ExperienceType =
   | 'project'
   | 'research'
   | 'volunteer'
-  | 'leadership';
+  | 'leadership'
+  | 'self_employed';
 export type EmploymentType =
   | 'full_time'
   | 'part_time'
@@ -221,6 +222,7 @@ export interface EducationItem {
   id: string;
   qualificationLevel: QualificationLevel;
   institution: string;
+  institutionId?: string | null;
   institutionOther: string | null;
   degree: string;
   degreeOther: string | null;
@@ -240,7 +242,8 @@ export interface EducationItem {
 export interface CreateEducationRequest {
   qualificationLevel: QualificationLevel;
   institution: string;
-  degree: string;
+  institutionId?: string;
+  degree?: string;
   fieldOfStudy: string;
   disciplineCategory?: StemDisciplineCategory;
   discipline?: string;
@@ -334,6 +337,25 @@ export interface SocialLinkItem {
   isVerified: boolean;
 }
 
+export interface AdditionalInfoItem {
+  id: string;
+  heading: string;
+  content: string;
+  displayOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InstitutionOption {
+  id: string;
+  code: string | null;
+  name: string;
+  institutionType: string;
+  city: string | null;
+  state: string | null;
+  country: string;
+}
+
 export interface FullProfile {
   id: string;
   email: string | null;
@@ -375,6 +397,7 @@ export interface FullProfile {
   skills: SkillItem[];
   expertise: ProfileExpertise;
   socialLinks: SocialLinkItem[];
+  additionalInfo?: AdditionalInfoItem[];
   completenessPercent: number;
   createdAt: string;
   updatedAt: string;
@@ -414,4 +437,5 @@ export interface ProfileEditorOptions {
   broadDomains: BroadDomainOption[];
   skillCategories: MasterOption[];
   socialPlatforms: MasterOption[];
+  institutions?: InstitutionOption[];
 }

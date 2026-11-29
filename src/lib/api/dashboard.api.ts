@@ -345,10 +345,10 @@ export const dashboardApi = {
     });
   },
 
-  getPost(postId: string): Promise<LiveFeedPost> {
+  getPost(postId: string, options?: { auth?: boolean }): Promise<LiveFeedPost> {
     return apiRequest<LiveFeedPost>(`/dashboard/posts/${postId}`, {
       method: 'GET',
-      auth: true,
+      auth: options?.auth ?? false,
     });
   },
 

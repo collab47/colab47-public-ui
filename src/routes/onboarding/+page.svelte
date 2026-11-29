@@ -286,14 +286,14 @@
               id="onb-college"
               label={$t.forms.collegeOrOrg}
               bind:value={college}
-              placeholder="Indian Institute of Technology Bombay"
+              placeholder="e.g., ABC University"
             />
             <div class="two-col">
               <Input
                 id="onb-branch"
                 label={$t.forms.branchDepartment}
                 bind:value={branch}
-                placeholder="Computer Science and Engineering"
+                placeholder="Mechanical Engineering"
               />
               <Select
                 id="onb-year"
@@ -303,7 +303,7 @@
                 bind:value={yearOfStudy}
               />
             </div>
-            <Input id="onb-city" label={$t.forms.city} bind:value={city} placeholder="Mumbai" />
+            <Input id="onb-city" label={$t.forms.city} bind:value={city} placeholder="e.g., Bengaluru" />
           </div>
         {:else if step === 3}
           <div class="step-body">
@@ -322,7 +322,7 @@
               id="onb-interests"
               label={$t.forms.areasOfInterest}
               bind:value={interestsInput}
-              placeholder="Autonomous Drones, Edge AI, Open Source Hardware"
+              placeholder="Mechanical Design, Prototyping, Renewable Energy"
             />
           </div>
         {:else}
@@ -333,7 +333,7 @@
               label={$t.forms.publicHandle}
               prefix="@"
               bind:value={handle}
-              placeholder="ananya_sharma"
+              placeholder="your_handle"
               hint={handleStatus === 'available'
                 ? 'Handle is available!'
                 : handleStatus === 'checking'
@@ -397,7 +397,13 @@
 
 <style>
   .onboarding {
-    padding: 2.5rem 1.25rem 4rem;
+    padding: 2rem 1rem calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  @media (min-width: 640px) {
+    .onboarding {
+      padding: 2.5rem 1.25rem 4rem;
+    }
   }
 
   .onboarding__loading {

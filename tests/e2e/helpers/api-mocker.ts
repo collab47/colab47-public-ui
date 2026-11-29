@@ -647,7 +647,7 @@ export async function installMockCollab47Api(page: Page): Promise<MockApiControl
       profileUpdates: number;
     }
   >();
-  const FREE_PROJECT_LIMIT = 2;
+  const FREE_PROJECT_LIMIT = 1;
   const PRICE_PER_PROJECT_PAISE = 8900;
   const PRICE_PER_PROJECT_INR = 89;
   const requests: Array<{ method: string; path: string; status: number }> = [];
@@ -1835,7 +1835,7 @@ export async function installMockCollab47Api(page: Page): Promise<MockApiControl
           {
             statusCode: 402,
             errorCode: 'PROJECT_PAYMENT_REQUIRED',
-            message: `You have already posted ${FREE_PROJECT_LIMIT} free projects. Pay ₹${PRICE_PER_PROJECT_INR} to unlock posting this project.`,
+            message: `You have already posted ${FREE_PROJECT_LIMIT} free ${FREE_PROJECT_LIMIT === 1 ? 'project' : 'projects'}. Pay ₹${PRICE_PER_PROJECT_INR} to unlock posting this project.`,
             freeProjectLimit: FREE_PROJECT_LIMIT,
             authoredProjectsCount: quota.authoredProjectsCount,
             pricePerProjectPaise: PRICE_PER_PROJECT_PAISE,
@@ -1907,6 +1907,11 @@ export async function installMockCollab47Api(page: Page): Promise<MockApiControl
         confidentialityWarningAcknowledged: true,
         isPinned: Boolean(payload.isPinned),
         deliverableUrl: (payload.deliverableUrl as string | undefined) ?? null,
+        sectionData:
+          payload.sectionData && typeof payload.sectionData === 'object'
+            ? (payload.sectionData as ApiProject['sectionData'])
+            : {},
+        portfolioGeneratedAt: payload.markPortfolioGenerated ? nowIso : null,
         authorId: activeUser.id,
         authorName: activeUser.name,
         authorHandle: activeUser.handle,
@@ -2004,7 +2009,7 @@ export async function installMockCollab47Api(page: Page): Promise<MockApiControl
             {
               statusCode: 402,
               errorCode: 'PROJECT_PAYMENT_REQUIRED',
-              message: `You have already posted ${FREE_PROJECT_LIMIT} free projects. Pay ₹${PRICE_PER_PROJECT_INR} to unlock publishing this project.`,
+              message: `You have already posted ${FREE_PROJECT_LIMIT} free ${FREE_PROJECT_LIMIT === 1 ? 'project' : 'projects'}. Pay ₹${PRICE_PER_PROJECT_INR} to unlock publishing this project.`,
             },
             apiPath,
           );
@@ -2034,6 +2039,38 @@ export async function installMockCollab47Api(page: Page): Promise<MockApiControl
       if (payload.title !== undefined) target.title = String(payload.title);
       if (payload.brief !== undefined) target.brief = String(payload.brief);
       if (payload.sector !== undefined) target.sector = String(payload.sector);
+      if (payload.problemStatement !== undefined) {
+        target.problemStatement = (payload.problemStatement as string | null) ?? null;
+      }
+      if (payload.expectedDeliverables !== undefined) {
+        target.expectedDeliverables = (payload.expectedDeliverables as string | null) ?? null;
+      }
+      if (payload.description !== undefined) {
+        target.description = (payload.description as string | null) ?? null;
+      }
+      if (Array.isArray(payload.broadDomains)) {
+        target.broadDomains = payload.broadDomains as string[];
+      }
+      if (Array.isArray(payload.keywords)) {
+        target.keywords = payload.keywords as string[];
+      }
+      if (Array.isArray(payload.skills)) {
+        target.skills = payload.skills as string[];
+      }
+      if (payload.workbenchStatus !== undefined) {
+        target.workbenchStatus = String(payload.workbenchStatus);
+      }
+      if (payload.confidentialityWarningAcknowledged !== undefined) {
+        target.confidentialityWarningAcknowledged = Boolean(
+          payload.confidentialityWarningAcknowledged,
+        );
+      }
+      if (payload.sectionData && typeof payload.sectionData === 'object') {
+        target.sectionData = payload.sectionData as ApiProject['sectionData'];
+      }
+      if (payload.markPortfolioGenerated && !target.portfolioGeneratedAt) {
+        target.portfolioGeneratedAt = new Date().toISOString();
+      }
       target.isDraft = nextIsDraft;
       target.updatedAt = new Date().toISOString();
       await fulfillJson(route, 200, target, apiPath);
@@ -2129,6 +2166,49 @@ export async function installMockCollab47Api(page: Page): Promise<MockApiControl
           inviteeRegistered: false,
           inviteUrl: invitation.inviteUrl,
           message: `Invitation dispatched to ${invitation.inviteeEmail}.`,
+        },
+        apiPath,
+      );
+      return;
+    }
+
+    if (method === 'DELETE' && /^\/projects\/[^/]+\/media\/[^/]+$/.test(apiPath)) {
+      const parts = apiPath.split('/');
+      const projectId = parts[2] ?? '';
+      const mediaId = parts[4] ?? '';
+      const target = mockProjects.find((p) => p.id === projectId);
+      if (target) {
+        target.media = target.media.filter((m) => m.id !== mediaId);
+      }
+      await fulfillJson(route, 200, { deleted: true }, apiPath);
+      return;
+    }
+
+    if (method === 'GET' && /^\/projects\/portfolio\/[^/]+$/.test(apiPath)) {
+      const shortId = decodeURIComponent(apiPath.split('/')[3] ?? '');
+      const found = mockProjects.find(
+        (p) => p.shortId.toLowerCase() === shortId.toLowerCase() || p.id === shortId,
+      );
+      if (found) {
+        const hasAuth = Boolean(req.headers()['authorization']);
+        await fulfillJson(
+          route,
+          200,
+          {
+            ...found,
+            canEdit: hasAuth && found.authorId === activeUser.id,
+          },
+          apiPath,
+        );
+        return;
+      }
+      await fulfillJson(
+        route,
+        404,
+        {
+          statusCode: 404,
+          errorCode: 'PROJECT_NOT_FOUND',
+          message: 'Project portfolio not found.',
         },
         apiPath,
       );

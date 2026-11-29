@@ -114,7 +114,7 @@
               type="email"
               icon="mail"
               bind:value={resendEmail}
-              placeholder="ananya.sharma@iitb.ac.in"
+              placeholder="name@example.com"
               error={resendError}
               oninput={() => {
                 resendError = undefined;

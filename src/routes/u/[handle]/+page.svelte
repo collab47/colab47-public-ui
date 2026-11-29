@@ -88,17 +88,6 @@
         </Card>
       {/if}
 
-      {#if profile.bio || profile.professionalSummary}
-        <Card title={$t.portfolio.about}>
-          {#if profile.bio}
-            <p class="body-text">{profile.bio}</p>
-          {/if}
-          {#if profile.professionalSummary}
-            <p class="body-text summary">{profile.professionalSummary}</p>
-          {/if}
-        </Card>
-      {/if}
-
       {#if profile.expertise.broadDomains.length > 0 || profile.skills.length > 0}
         <Card title={$t.portfolio.expertiseAndSkills}>
           {#if profile.expertise.broadDomains.length > 0}
@@ -129,11 +118,10 @@
           <div class="list-stack">
             {#each profile.education as edu (edu.id)}
               <div class="list-item">
-                <strong>{edu.degree} — {edu.fieldOfStudy}</strong>
+                <strong>{edu.degree ? `${edu.degree} — ` : ''}{edu.fieldOfStudy}</strong>
                 <span>{edu.institution}</span>
                 <small>
                   {edu.startYear ?? ''} – {edu.currentlyStudying ? 'Present' : (edu.endYear ?? '')}
-                  {edu.grade ? ` · ${edu.grade}` : ''}
                 </small>
               </div>
             {/each}
@@ -149,25 +137,20 @@
                 <strong>{exp.title}</strong>
                 <span>{exp.organization}{exp.location ? ` · ${exp.location}` : ''}</span>
                 <small>
-                  {exp.startYear ?? ''} – {exp.currentlyWorkingHere ? 'Present' : (exp.endYear ?? '')}
+                  {exp.type.replace(/_/g, ' ')}{exp.employmentType ? ` · ${exp.employmentType.replace(/_/g, ' ')}` : ''} · {exp.startYear ?? ''} – {exp.currentlyWorkingHere ? 'Present' : (exp.endYear ?? '')}
                 </small>
-                {#if exp.description}
-                  <p class="body-text">{exp.description}</p>
-                {/if}
               </div>
             {/each}
           </div>
         </Card>
       {/if}
 
-      {#if profile.socialLinks.length > 0}
-        <Card title={$t.portfolio.socialLinks}>
-          <div class="tags">
-            {#each profile.socialLinks as link (link.id)}
-              <Button variant="outline" size="sm" href={link.url}>{link.label}</Button>
-            {/each}
-          </div>
-        </Card>
+      {#if profile.additionalInfo && profile.additionalInfo.length > 0}
+        {#each profile.additionalInfo as section (section.id)}
+          <Card title={section.heading}>
+            <p class="body-text summary">{section.content}</p>
+          </Card>
+        {/each}
       {/if}
     </div>
   {/if}

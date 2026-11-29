@@ -164,7 +164,7 @@
           {/if}
         </div>
         <p class="text-sm font-bold text-slate-900">
-          Publish your first 2 innovation projects free on Collab47
+          Publish your first innovation project free on Collab47
         </p>
         <p class="text-xs leading-relaxed text-slate-600">
           Build verified proof of work with students, researchers, startups &amp; R&amp;D labs across

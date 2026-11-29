@@ -24,6 +24,16 @@
     return Math.min(100, Math.round((quota.freeProjectsUsed / quota.freeProjectLimit) * 100));
   });
 
+  function formatOrdinal(n: number): string {
+    const mod100 = n % 100;
+    if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+    const mod10 = n % 10;
+    if (mod10 === 1) return `${n}st`;
+    if (mod10 === 2) return `${n}nd`;
+    if (mod10 === 3) return `${n}rd`;
+    return `${n}th`;
+  }
+
   async function loadBilling(): Promise<void> {
     errorMessage = null;
     try {
@@ -106,7 +116,7 @@
       {#if quota}
         <Card
           title="Project Posting Quota &amp; Pricing"
-          subtitle="Everyone gets {quota.freeProjectLimit} free projects. From project #{quota.freeProjectLimit + 1} onwards, each project post is ₹{quota.pricePerProjectInr}."
+          subtitle="Everyone gets {quota.freeProjectLimit} free {quota.freeProjectLimit === 1 ? 'project' : 'projects'}. From project #{quota.freeProjectLimit + 1} onwards, each project post is ₹{quota.pricePerProjectInr}."
         >
           <div class="flex flex-col gap-5">
             <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-4">
@@ -142,7 +152,9 @@
               </div>
 
               <div class="rounded-xl border border-logo-saffron-border bg-logo-saffron-soft/50 p-3.5">
-                <span class="text-xs font-semibold text-logo-saffron">Price (3rd+ Project)</span>
+                <span class="text-xs font-semibold text-logo-saffron">
+                  Price ({formatOrdinal(quota.freeProjectLimit + 1)}+ Project)
+                </span>
                 <strong class="mt-1 block text-2xl font-extrabold text-logo-saffron">
                   ₹{quota.pricePerProjectInr}
                 </strong>
@@ -159,7 +171,7 @@
                   You have <strong>{quota.availablePaidSlots}</strong> unused paid project
                   {quota.availablePaidSlots === 1 ? 'credit' : 'credits'} ready to use.
                 {:else}
-                  Your {quota.freeProjectLimit} free projects are used. Buy a credit now or pay when
+                  Your {quota.freeProjectLimit} free {quota.freeProjectLimit === 1 ? 'project is' : 'projects are'} used. Buy a credit now or pay when
                   posting your next project.
                 {/if}
               </div>

@@ -6,8 +6,10 @@
     | 'arrow-right'
     | 'at-sign'
     | 'award'
+    | 'bar-chart-up'
     | 'bell'
     | 'bookmark'
+    | 'boxes'
     | 'briefcase'
     | 'building'
     | 'calendar'
@@ -15,22 +17,35 @@
     | 'check-circle'
     | 'chevron-left'
     | 'chevron-right'
+    | 'clipboard-list'
+    | 'cloud-upload'
+    | 'cog'
     | 'compass'
+    | 'copy'
     | 'cpu'
     | 'external-link'
     | 'eye'
     | 'eye-off'
+    | 'factory'
+    | 'file-award'
+    | 'file-badge'
+    | 'file-clock'
+    | 'file-down'
+    | 'file-graduation'
+    | 'file-pen'
     | 'file-text'
     | 'flask'
     | 'folder-open'
     | 'globe'
     | 'graduation-cap'
+    | 'handshake'
     | 'heart'
     | 'image'
     | 'info'
     | 'landmark'
     | 'layers'
     | 'layout-dashboard'
+    | 'lightbulb'
     | 'link'
     | 'lock'
     | 'log-in'
@@ -39,6 +54,8 @@
     | 'map-pin'
     | 'menu'
     | 'message-square'
+    | 'monitor'
+    | 'monitor-box'
     | 'panel-left'
     | 'play'
     | 'plus'
@@ -46,16 +63,21 @@
     | 'save'
     | 'search'
     | 'send'
+    | 'share-2'
     | 'shield-check'
     | 'sparkles'
     | 'star'
+    | 'tag'
+    | 'target'
     | 'trash'
     | 'trending-up'
+    | 'trophy'
     | 'upload'
     | 'user'
     | 'user-plus'
     | 'users'
     | 'video'
+    | 'wrench-screwdriver'
     | 'x';
 </script>
 
@@ -280,6 +302,140 @@
   {:else if name === 'panel-left'}
     <rect width="18" height="18" x="3" y="3" rx="2" />
     <path d="M9 3v18" />
+  {:else if name === 'clipboard-list'}
+    <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+    <path d="M12 11h4" />
+    <path d="M12 16h4" />
+    <path d="M8 11h.01" />
+    <path d="M8 16h.01" />
+  {:else if name === 'target'}
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="5" />
+    <circle cx="12" cy="12" r="1.5" />
+    <path d="m19.5 4.5-5.5 5.5" />
+    <path d="M16 4h4v4" />
+  {:else if name === 'lightbulb'}
+    <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+    <path d="M9 18h6" />
+    <path d="M10 22h4" />
+    <path d="M12 2v1" />
+    <path d="M4.2 5.2l.8.8" />
+    <path d="M19.8 5.2l-.8.8" />
+  {:else if name === 'tag'}
+    <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" />
+    <circle cx="7.5" cy="7.5" r=".75" fill="currentColor" />
+  {:else if name === 'handshake'}
+    <path d="m11 17 2 2a1 1 0 1 0 3-3" />
+    <path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4" />
+    <path d="m21 3 1 11h-2" />
+    <path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3" />
+    <path d="M3 4h8" />
+  {:else if name === 'bar-chart-up'}
+    <path d="M3 20h18" />
+    <path d="M6 20v-4" />
+    <path d="M10 20v-7" />
+    <path d="M14 20v-10" />
+    <path d="M18 20v-13" />
+    <path d="m4 12 6-5 4 2 6-6" />
+    <path d="M16 3h4v4" />
+  {:else if name === 'cloud-upload'}
+    <path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
+    <path d="M12 12v9" />
+    <path d="m16 16-4-4-4 4" />
+  {:else if name === 'monitor'}
+    <rect width="20" height="14" x="2" y="3" rx="2" />
+    <line x1="8" x2="16" y1="21" y2="21" />
+    <line x1="12" x2="12" y1="17" y2="21" />
+  {:else if name === 'monitor-box'}
+    <rect width="20" height="14" x="2" y="3" rx="2" />
+    <line x1="8" x2="16" y1="21" y2="21" />
+    <line x1="12" x2="12" y1="17" y2="21" />
+    <path d="M12 6.5 15.5 8.5v4L12 14.5 8.5 12.5v-4L12 6.5Z" />
+    <path d="m8.5 8.5 3.5 2 3.5-2" />
+    <path d="M12 10.5v4" />
+  {:else if name === 'cog'}
+    <path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z" />
+    <path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" />
+    <path d="M12 2v2" /><path d="M12 20v2" />
+    <path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" />
+    <path d="M2 12h2" /><path d="M20 12h2" />
+    <path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+  {:else if name === 'file-badge'}
+    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+    <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+    <circle cx="12" cy="13" r="2.5" />
+    <path d="m10.5 15.5-.8 3.5 2.3-1.2 2.3 1.2-.8-3.5" />
+  {:else if name === 'boxes'}
+    <path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z" />
+    <path d="m7 16.5-4.74-2.85" />
+    <path d="m7 16.5 5-3" />
+    <path d="M7 16.5v5.17" />
+    <path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z" />
+    <path d="m17 16.5-5-3" />
+    <path d="m17 16.5 4.74-2.85" />
+    <path d="M17 16.5v5.17" />
+    <path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z" />
+    <path d="M12 8 7.26 5.15" />
+    <path d="m12 8 4.74-2.85" />
+    <path d="M12 13.5V8" />
+  {:else if name === 'file-pen'}
+    <path d="M12.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v9.5" />
+    <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+    <path d="M8 9h4" />
+    <path d="M8 13h3" />
+    <path d="M13.378 15.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" />
+  {:else if name === 'factory'}
+    <path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+    <path d="M17 18h1" />
+    <path d="M12 18h1" />
+    <path d="M7 18h1" />
+  {:else if name === 'wrench-screwdriver'}
+    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z" />
+    <path d="m3 3 5.5 5.5" />
+    <path d="m14.5 14.5 6 6" />
+    <path d="m18.5 21.5 3-3" />
+  {:else if name === 'file-graduation'}
+    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h5" />
+    <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+    <path d="M8 9h4" />
+    <path d="M8 13h3" />
+    <path d="m12 17 5-2.5 5 2.5-5 2.5-5-2.5Z" />
+    <path d="M14 18.2V21c1.5 1 4.5 1 6 0v-2.8" />
+  {:else if name === 'file-award'}
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h6" />
+    <path d="M8 8h6" />
+    <path d="M8 12h4" />
+    <circle cx="17" cy="14" r="3" />
+    <path d="m15.5 16.5-.8 4.5 2.3-1.4 2.3 1.4-.8-4.5" />
+  {:else if name === 'trophy'}
+    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+    <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+    <path d="M4 22h16" />
+    <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+    <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+    <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+  {:else if name === 'file-down'}
+    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+    <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+    <path d="M12 18v-6" />
+    <path d="m9 15 3 3 3-3" />
+  {:else if name === 'file-clock'}
+    <path d="M16 22h2a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3" />
+    <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+    <path d="M8 9h4" />
+    <path d="M12 13h4" />
+    <circle cx="8" cy="16" r="5" />
+    <path d="M8 14v2l1.5 1" />
+  {:else if name === 'share-2'}
+    <circle cx="18" cy="5" r="3" />
+    <circle cx="6" cy="12" r="3" />
+    <circle cx="18" cy="19" r="3" />
+    <line x1="8.59" x2="15.42" y1="13.51" y2="17.49" />
+    <line x1="15.41" x2="8.59" y1="6.51" y2="10.49" />
+  {:else if name === 'copy'}
+    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
   {/if}
 </svg>
 

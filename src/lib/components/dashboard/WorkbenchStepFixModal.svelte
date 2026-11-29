@@ -306,7 +306,7 @@
             label={$t.forms.facultyPiEmailOptional}
             icon="mail"
             bind:value={attestedByEmail}
-            placeholder="prof.meera@iitb.ac.in"
+            placeholder="mentor@university.edu"
           />
         {/if}
 

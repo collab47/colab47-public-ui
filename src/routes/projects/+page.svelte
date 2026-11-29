@@ -11,20 +11,13 @@
     t,
     type ProjectStatus,
   } from '$lib/stores';
-  import { Badge, Icon, Spinner } from '$ui';
+  import { Avatar, Icon, Spinner } from '$ui';
 
   const activeUser = $derived($profileState.profile ?? $authState.user);
 
   let ready = $state(false);
   let searchQuery = $state('');
   let statusFilter = $state<'all' | ProjectStatus>('all');
-
-  const statusToneMap: Record<ProjectStatus, 'saffron' | 'moss' | 'neutral' | 'ink'> = {
-    idea: 'neutral',
-    ongoing: 'saffron',
-    in_progress: 'ink',
-    completed: 'moss',
-  };
 
   const filteredProjects = $derived(
     $dashboardState.projects.filter((project) => {
@@ -139,7 +132,8 @@
         </a>
       </div>
     {:else}
-      <div class="grid gap-4 md:grid-cols-2">
+      <!-- YouTube 3-Column Thumbnail Grid × Instagram Engagement Strip -->
+      <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {#each filteredProjects as project (project.id)}
           {@const coverMedia = getProjectCoverMedia(project)}
           {@const isAuthor =
@@ -147,74 +141,105 @@
             (project.authorId && activeUser
               ? project.authorId === activeUser.id
               : project.membershipRole === 'owner')}
-          <article class="flex flex-col overflow-hidden rounded-2xl border border-[#E8EAF6] bg-white shadow-xs transition hover:border-[#C4B5FD]">
-            <a href={`/projects/${project.id}`} class="relative block aspect-video bg-slate-900 no-underline">
+          <article class="group flex flex-col overflow-hidden rounded-2xl border border-[#E8EAF6] bg-white shadow-[0_2px_10px_rgba(30,27,75,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-[#C4B5FD] hover:shadow-[0_12px_28px_rgba(109,74,255,0.12)]">
+            <!-- YouTube 16:9 Thumbnail Frame -->
+            <a href={`/projects/${project.id}`} class="relative block aspect-video overflow-hidden bg-[#0E0720] no-underline">
               {#if coverMedia}
                 {#if coverMedia.kind === 'video'}
                   <!-- svelte-ignore a11y_media_has_caption -->
-                  <video src={coverMedia.url} muted playsinline preload="metadata" class="h-full w-full object-cover"></video>
+                  <video src={coverMedia.url} muted playsinline preload="metadata" class="h-full w-full object-cover transition duration-500 group-hover:scale-105"></video>
                 {:else}
-                  <img src={coverMedia.url} alt={coverMedia.title} class="h-full w-full object-cover" />
+                  <img src={coverMedia.url} alt={coverMedia.title} class="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
                 {/if}
               {:else}
-                <div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#1E1B4B] to-[#6D4AFF] text-white/80">
+                <div class="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-[#1E1B4B] via-[#4C1D95] to-[#7C3AED] text-white/85">
                   <Icon name="rocket" size={32} />
+                  <span class="text-[10px] font-bold tracking-wider uppercase text-purple-100/90">{project.sector}</span>
                 </div>
               {/if}
+
+              <div class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/75 via-black/25 to-transparent"></div>
+
+              <!-- Top-Left Status / Draft Pill -->
+              <div class="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                {#if project.isDraft}
+                  <span class="rounded-full bg-amber-500/95 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase shadow-xs">
+                    Draft
+                  </span>
+                {:else}
+                  <span class="inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase backdrop-blur-md">
+                    <span class="h-1.5 w-1.5 rounded-full {project.status === 'completed' ? 'bg-emerald-400' : 'bg-fuchsia-400'}"></span>
+                    <span>{project.status.replace('_', ' ')}</span>
+                  </span>
+                {/if}
+              </div>
+
+              <!-- Top-Right Media Count Badge -->
+              {#if project.media.length > 0}
+                <span class="pointer-events-none absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-md bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-md">
+                  <Icon name={coverMedia?.kind === 'video' ? 'play' : 'image'} size={10} />
+                  <span>{project.media.length}</span>
+                </span>
+              {/if}
+
+              <!-- Bottom-Right Sector Tag -->
+              <span class="pointer-events-none absolute right-2.5 bottom-2 rounded-md bg-black/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
+                {project.sector}
+              </span>
             </a>
 
+            <!-- YouTube Channel Avatar + Title + Subtitle -->
             <div class="flex flex-1 flex-col gap-3 p-4">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <Badge tone={statusToneMap[project.status]}>{project.status.replace('_', ' ')}</Badge>
-                  <span class="rounded-full bg-[#F3F1FF] px-2.5 py-0.5 text-[10px] font-bold text-[#5B3DF5]">
-                    {project.sector}
-                  </span>
-                  {#if project.membershipRole}
-                    <Badge tone={project.membershipRole === 'owner' ? 'saffron' : 'moss'}>
-                      {project.membershipRole}
-                    </Badge>
-                  {/if}
+              <div class="flex items-start gap-2.5">
+                <div class="shrink-0 rounded-full bg-gradient-to-tr from-[#7C3AED] via-[#A855F7] to-[#EC4899] p-[2px]">
+                  <div class="rounded-full bg-white p-[1px]">
+                    <Avatar name={project.authorName} size="sm" />
+                  </div>
                 </div>
-                <span class="text-[11px] text-slate-400">{project.updatedLabel}</span>
+                <div class="min-w-0 flex-1">
+                  <a
+                    href={`/projects/${project.id}`}
+                    class="line-clamp-2 text-[15px] leading-snug font-extrabold text-[#1E1B4B] no-underline transition hover:text-[#6D4AFF] hover:no-underline"
+                  >
+                    {project.title}
+                  </a>
+                  <p class="mt-0.5 truncate text-[11px] font-medium text-slate-500">
+                    {project.authorName} · {project.contributorsCount} {project.contributorsCount === 1 ? 'member' : 'members'} · {project.updatedLabel}
+                  </p>
+                </div>
               </div>
 
-              <div>
-                <a
-                  href={`/projects/${project.id}`}
-                  class="block text-base font-extrabold text-[#1E1B4B] no-underline hover:text-[#6D4AFF] hover:underline"
-                >
-                  {project.title}
-                </a>
-                <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">{project.brief}</p>
-              </div>
+              {#if project.brief}
+                <p class="line-clamp-2 text-xs leading-relaxed text-slate-600">{project.brief}</p>
+              {/if}
 
               {#if project.tags.length > 0}
                 <div class="flex flex-wrap gap-1.5">
-                  {#each project.tags.slice(0, 5) as tag (tag)}
-                    <span class="rounded-full bg-[#F3F1FF] px-2 py-0.5 text-[10px] font-semibold text-[#5B3DF5]">
+                  {#each project.tags.slice(0, 4) as tag (tag)}
+                    <span class="rounded-full bg-[#F5F3FF] px-2 py-0.5 text-[10px] font-semibold text-[#6D28D9]">
                       #{tag}
                     </span>
                   {/each}
                 </div>
               {/if}
 
-              <div class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F2FA] pt-3 text-xs">
-                <div class="flex items-center gap-3 text-slate-500">
-                  <span class="inline-flex items-center gap-1 font-semibold">
-                    <Icon name="users" size={13} />
-                    <span>{project.contributorsCount}</span>
+              <!-- Instagram-Style Bottom Engagement Bar -->
+              <div class="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs">
+                <div class="flex items-center gap-3.5 text-slate-600">
+                  <span class="inline-flex items-center gap-1 font-bold">
+                    <Icon name="heart" size={14} class="text-rose-500" />
+                    <span class="tabular-nums">{project.likesCount ?? 0}</span>
                   </span>
-                  <span class="inline-flex items-center gap-1 font-semibold">
-                    <Icon name="heart" size={13} />
-                    <span>{project.likesCount ?? 0}</span>
+                  <span class="inline-flex items-center gap-1 font-bold">
+                    <Icon name="message-square" size={14} class="text-slate-500" />
+                    <span class="tabular-nums">{project.commentsCount ?? 0}</span>
                   </span>
                 </div>
 
-                <div class="flex items-center gap-2.5">
+                <div class="flex items-center gap-2">
                   <a
                     href={`/projects/${project.id}`}
-                    class="inline-flex items-center gap-1 font-bold text-slate-600 no-underline hover:text-[#6D4AFF] hover:underline"
+                    class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 no-underline hover:text-[#6D4AFF] hover:underline"
                   >
                     <Icon name="eye" size={13} />
                     <span>View</span>
@@ -222,10 +247,10 @@
                   {#if isAuthor}
                     <a
                       href={`/projects/${project.id}/edit`}
-                      class="inline-flex items-center gap-1 rounded-lg bg-[#F3F1FF] px-2.5 py-1 font-bold text-[#6D4AFF] no-underline hover:bg-[#EDE9FE] hover:no-underline"
+                      class="inline-flex items-center gap-1 rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-2.5 py-1 text-[11px] font-bold text-[#5B3DF5] no-underline hover:bg-[#EDE9FE] hover:no-underline"
                     >
-                      <Icon name="file-text" size={13} />
-                      <span>{$t.forms.editProject}</span>
+                      <Icon name="file-text" size={12} />
+                      <span>{project.isDraft ? 'Resume Draft' : $t.forms.editProject}</span>
                     </a>
                   {/if}
                 </div>

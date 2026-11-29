@@ -46,13 +46,13 @@
     <p class="text-xs text-slate-500">{hint}</p>
   {/if}
 
-  <div class="flex flex-wrap gap-2" role="group" aria-label={label ?? 'Options'}>
+  <div class="flex flex-wrap gap-1.5 sm:gap-2" role="group" aria-label={label ?? 'Options'}>
     {#each options as option (option.value)}
       {@const isSelected = selected.includes(option.value)}
       {@const limitReached = Boolean(max && !isSelected && selected.length >= max)}
       <button
         type="button"
-        class="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 {isSelected ? 'border-brand bg-brand text-white hover:bg-brand-hover' : 'border-slate-300 bg-white text-slate-700 hover:border-brand hover:text-slate-900'}"
+        class="max-w-full cursor-pointer rounded-xl border px-3 py-2 text-left text-[12px] leading-snug font-semibold transition sm:rounded-full sm:px-3.5 sm:py-1.5 sm:text-xs disabled:cursor-not-allowed disabled:opacity-45 {isSelected ? 'border-[#6D4AFF] bg-[#6D4AFF] text-white shadow-xs hover:bg-[#5B3DF5]' : 'border-slate-200 bg-slate-50/80 text-slate-700 hover:border-[#6D4AFF] hover:bg-white hover:text-slate-900'}"
         disabled={limitReached}
         aria-pressed={isSelected}
         onclick={() => toggle(option.value)}

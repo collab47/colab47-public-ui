@@ -6,18 +6,21 @@
   import { badgesApi, type UserBadgesSummary } from '$lib/api/badges.api';
   import { profileApi } from '$lib/api/profile.api';
   import { uploadsApi } from '$lib/api/uploads.api';
+  import { FALLBACK_INDIAN_INSTITUTIONS } from '$lib/data/indian-institutions';
+  import { SKILL_CATEGORIES_CATALOG, skillSelectionKey } from '$lib/data/skills-catalog';
   import type {
     AccountType,
+    AdditionalInfoItem,
     DobPrivacy,
+    EducationItem,
     EmploymentType,
+    ExperienceItem,
     ExperienceType,
     FullProfile,
     OccupationCode,
     ProfileVisibility,
     QualificationLevel,
     SkillCategory,
-    SkillProficiency,
-    SocialPlatformCode,
     StemDisciplineCategory,
     YearOfStudy,
   } from '$lib/api/types';
@@ -81,55 +84,22 @@
   let avatarFileEl = $state<HTMLInputElement | null>(null);
   let coverFileEl = $state<HTMLInputElement | null>(null);
 
-  async function handleProfileImageUpload(
-    event: Event,
-    target: 'avatar' | 'cover',
-  ): Promise<void> {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-
-    sectionError = null;
-    if (target === 'avatar') uploadingAvatar = true;
-    else uploadingCover = true;
-
-    try {
-      const items = await uploadsApi.uploadFiles([file], target === 'avatar' ? 'avatars' : 'covers');
-      const uploaded = items[0];
-      if (uploaded) {
-        if (target === 'avatar') {
-          avatarUrl = uploaded.url;
-        } else {
-          coverImageUrl = uploaded.url;
-        }
-        pushToast({
-          tone: 'success',
-          title: target === 'avatar' ? 'Avatar uploaded' : 'Cover image uploaded',
-          message: 'Uploaded successfully. Click Save Changes to persist on your profile.',
-        });
-      }
-    } catch (err) {
-      sectionError =
-        err instanceof ApiError ? err.message : 'Unable to upload image. Please try again.';
-    } finally {
-      if (target === 'avatar') uploadingAvatar = false;
-      else uploadingCover = false;
-    }
-  }
-
-  // Section 2: Add Education form
+  // Section 2: Education state (supports Add + Edit + Searchable Indian University Dropdown)
+  let editingEducationId = $state<string | null>(null);
   let eduQualificationLevel = $state<QualificationLevel>('undergraduate');
   let eduInstitution = $state('');
+  let eduInstitutionId = $state<string | undefined>(undefined);
+  let eduInstitutionQuery = $state('');
+  let eduInstitutionDropdownOpen = $state(false);
   let eduDegree = $state('');
   let eduFieldOfStudy = $state('');
   let eduDisciplineCategory = $state('');
   let eduStartYear = $state('');
   let eduEndYear = $state('');
   let eduCurrentlyStudying = $state(false);
-  let eduGrade = $state('');
 
-  // Section 3: Add Experience form
+  // Section 3: Experience state (supports Add + Edit; no Skills Used, no Description)
+  let editingExperienceId = $state<string | null>(null);
   let expType = $state<ExperienceType>('internship');
   let expEmploymentType = $state('');
   let expTitle = $state('');
@@ -138,24 +108,28 @@
   let expStartYear = $state('');
   let expEndYear = $state('');
   let expCurrentlyWorking = $state(false);
-  let expDescription = $state('');
-  let expSkillsCsv = $state('');
   let expUrl = $state('');
 
-  // Section 4: Expertise & Skills
+  // Section 4: Expertise & 90-Skill Checkbox Matrix
   let selectedDomainIds = $state<string[]>([]);
   let areasOfInterestCsv = $state('');
   let interestsCsv = $state('');
-  let newSkillCategory = $state<SkillCategory>('digital_analytical');
-  let newSkillName = $state('');
-  let newSkillProficiency = $state<SkillProficiency>('intermediate');
+  let selectedSkillKeys = $state<string[]>([]);
+  let skillFilterQuery = $state('');
 
-  // Section 5: About & Social Links
-  let bio = $state('');
-  let professionalSummary = $state('');
-  let socialPlatform = $state<SocialPlatformCode>('github');
-  let socialLabel = $state('GitHub');
-  let socialUrl = $state('');
+  // Section 5: Additional Information (Awards, Achievements, Publications, Patents, etc.)
+  let editingAdditionalInfoId = $state<string | null>(null);
+  let addInfoHeading = $state('');
+  let addInfoContent = $state('');
+
+  const ADDITIONAL_INFO_PRESETS = [
+    'Awards',
+    'Achievements',
+    'Publications',
+    'Patents',
+    'Certifications',
+    'Grants & Fellowships',
+  ] as const;
 
   const fallbackAccountTypeOptions = [
     { value: 'student', label: 'Student' },
@@ -199,13 +173,6 @@
     { value: 'private', label: 'Private' },
   ];
 
-  const proficiencyOptions = [
-    { value: 'beginner', label: 'Beginner' },
-    { value: 'intermediate', label: 'Intermediate' },
-    { value: 'advanced', label: 'Advanced' },
-    { value: 'expert', label: 'Expert' },
-  ];
-
   const occupationOptions = $derived(
     ($profileState.options?.occupations ?? []).map((o) => ({ value: o.code, label: o.label })),
   );
@@ -218,21 +185,97 @@
   const stemCategoryOptions = $derived(
     ($profileState.options?.stemCategories ?? []).map((c) => ({ value: c.code, label: c.label })),
   );
-  const experienceTypeOptions = $derived(
-    ($profileState.options?.experienceTypes ?? []).map((e) => ({ value: e.code, label: e.label })),
-  );
-  const employmentTypeOptions = $derived(
-    ($profileState.options?.employmentTypes ?? []).map((e) => ({ value: e.code, label: e.label })),
-  );
+
+  // Experience Type: includes Self-employed alongside Internship, Work, Project, Research, Volunteer, Leadership
+  const experienceTypeOptions = $derived.by(() => {
+    const raw = ($profileState.options?.experienceTypes ?? []).map((e) => ({
+      value: e.code,
+      label: e.label,
+    }));
+    const defaults = [
+      { value: 'work', label: 'Work' },
+      { value: 'internship', label: 'Internship' },
+      { value: 'project', label: 'Project' },
+      { value: 'research', label: 'Research' },
+      { value: 'volunteer', label: 'Volunteer' },
+      { value: 'leadership', label: 'Leadership' },
+      { value: 'self_employed', label: 'Self-employed' },
+    ];
+    if (raw.length === 0) return defaults;
+    if (!raw.some((item) => item.value === 'self_employed')) {
+      return [...raw, { value: 'self_employed', label: 'Self-employed' }];
+    }
+    return raw;
+  });
+
+  // Employment Type: strictly ONLY Full-time, Part-time, Other
+  const employmentTypeOptions = $derived.by(() => {
+    const allowed = new Set(['full_time', 'part_time', 'other']);
+    const raw = ($profileState.options?.employmentTypes ?? [])
+      .filter((e) => allowed.has(e.code))
+      .map((e) => ({ value: e.code, label: e.label }));
+    if (raw.length > 0) return raw;
+    return [
+      { value: 'full_time', label: 'Full-time' },
+      { value: 'part_time', label: 'Part-time' },
+      { value: 'other', label: 'Other' },
+    ];
+  });
+
   const domainOptions = $derived(
     ($profileState.options?.broadDomains ?? []).map((d) => ({ value: d.id, label: d.label })),
   );
-  const skillCategoryOptions = $derived(
-    ($profileState.options?.skillCategories ?? []).map((c) => ({ value: c.code, label: c.label })),
-  );
-  const socialPlatformOptions = $derived(
-    ($profileState.options?.socialPlatforms ?? []).map((p) => ({ value: p.code, label: p.label })),
-  );
+
+  // Merged Indian Universities / Institutes list (PostgreSQL master list + fallback list)
+  interface MergedInstitutionOption {
+    id?: string;
+    name: string;
+    city: string | null;
+    state: string | null;
+  }
+
+  const allInstitutionOptions = $derived.by<MergedInstitutionOption[]>(() => {
+    const map = new Map<string, MergedInstitutionOption>();
+    for (const inst of $profileState.options?.institutions ?? []) {
+      map.set(inst.name.toLowerCase(), {
+        id: inst.id,
+        name: inst.name,
+        city: inst.city,
+        state: inst.state,
+      });
+    }
+    for (const fb of FALLBACK_INDIAN_INSTITUTIONS) {
+      const key = fb.name.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, { name: fb.name, city: fb.city, state: fb.state });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  });
+
+  const filteredInstitutions = $derived.by(() => {
+    const q = eduInstitutionQuery.trim().toLowerCase();
+    if (!q) return allInstitutionOptions.slice(0, 40);
+    return allInstitutionOptions
+      .filter(
+        (inst) =>
+          inst.name.toLowerCase().includes(q) ||
+          (inst.city && inst.city.toLowerCase().includes(q)) ||
+          (inst.state && inst.state.toLowerCase().includes(q)),
+      )
+      .slice(0, 40);
+  });
+
+  const filteredSkillGroups = $derived.by(() => {
+    const q = skillFilterQuery.trim().toLowerCase();
+    if (!q) return SKILL_CATEGORIES_CATALOG;
+    return SKILL_CATEGORIES_CATALOG.map((group) => ({
+      ...group,
+      skills: group.skills.filter(
+        (s) => s.toLowerCase().includes(q) || group.label.toLowerCase().includes(q),
+      ),
+    })).filter((group) => group.skills.length > 0);
+  });
 
   const tabs = $derived<Array<{ id: string; label: string; icon: IconName; count?: number }>>([
     { id: 'basic', label: $t.profile.tabBasic, icon: 'user' },
@@ -254,7 +297,12 @@
       icon: 'sparkles',
       count: $profileState.profile?.skills.length ?? 0,
     },
-    { id: 'about', label: $t.profile.tabAbout, icon: 'file-text' },
+    {
+      id: 'additional',
+      label: 'Additional Info',
+      icon: 'plus',
+      count: $profileState.profile?.additionalInfo?.length ?? 0,
+    },
     {
       id: 'badges',
       label: 'Badges',
@@ -302,12 +350,18 @@
     selectedDomainIds = p.expertise.broadDomains.map((d) => d.broadDomainId);
     areasOfInterestCsv = p.expertise.areasOfInterest.map((a) => a.label).join(', ');
     interestsCsv = p.expertise.interests.join(', ');
-
-    bio = p.bio ?? '';
-    professionalSummary = p.professionalSummary ?? '';
+    selectedSkillKeys = p.skills.map((s) => skillSelectionKey(s.category, s.skillName));
   }
 
-  const VALID_PROFILE_TABS = new Set(['basic', 'education', 'experience', 'expertise', 'about', 'badges']);
+  const VALID_PROFILE_TABS = new Set([
+    'basic',
+    'education',
+    'experience',
+    'expertise',
+    'additional',
+    'about',
+    'badges',
+  ]);
 
   async function refreshBadges(showUnlockedToasts = false): Promise<void> {
     loadingBadges = true;
@@ -333,7 +387,7 @@
   $effect(() => {
     const tabParam = $page.url.searchParams.get('tab');
     if (tabParam && VALID_PROFILE_TABS.has(tabParam)) {
-      activeTab = tabParam;
+      activeTab = tabParam === 'about' ? 'additional' : tabParam;
     }
   });
 
@@ -344,11 +398,55 @@
       return;
     }
 
-    const [profile] = await Promise.all([loadMyProfile(), loadProfileOptions(), refreshBadges(false)]);
+    const [profile] = await Promise.all([
+      loadMyProfile(),
+      loadProfileOptions(),
+      refreshBadges(false),
+    ]);
     if (profile) {
       hydrateFormsFromProfile(profile);
     }
   });
+
+  async function handleProfileImageUpload(
+    event: Event,
+    target: 'avatar' | 'cover',
+  ): Promise<void> {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+
+    sectionError = null;
+    if (target === 'avatar') uploadingAvatar = true;
+    else uploadingCover = true;
+
+    try {
+      const items = await uploadsApi.uploadFiles(
+        [file],
+        target === 'avatar' ? 'avatars' : 'covers',
+      );
+      const uploaded = items[0];
+      if (uploaded) {
+        if (target === 'avatar') {
+          avatarUrl = uploaded.url;
+        } else {
+          coverImageUrl = uploaded.url;
+        }
+        pushToast({
+          tone: 'success',
+          title: target === 'avatar' ? 'Avatar uploaded' : 'Cover image uploaded',
+          message: 'Uploaded successfully. Click Save Changes to persist on your profile.',
+        });
+      }
+    } catch (err) {
+      sectionError =
+        err instanceof ApiError ? err.message : 'Unable to upload image. Please try again.';
+    } finally {
+      if (target === 'avatar') uploadingAvatar = false;
+      else uploadingCover = false;
+    }
+  }
 
   async function saveBasicInfo(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -402,15 +500,71 @@
     }
   }
 
-  async function addEducation(event: SubmitEvent): Promise<void> {
+  // ==================== EDUCATION HANDLERS ====================
+
+  function selectInstitution(inst: MergedInstitutionOption): void {
+    eduInstitution = inst.name;
+    eduInstitutionQuery = inst.name;
+    eduInstitutionId = inst.id;
+    eduInstitutionDropdownOpen = false;
+  }
+
+  function handleInstitutionInput(val: string): void {
+    eduInstitutionQuery = val;
+    eduInstitution = val;
+    const exactMatch = allInstitutionOptions.find(
+      (i) => i.name.toLowerCase() === val.trim().toLowerCase(),
+    );
+    eduInstitutionId = exactMatch?.id;
+    eduInstitutionDropdownOpen = true;
+  }
+
+  function resetEducationForm(): void {
+    editingEducationId = null;
+    eduQualificationLevel = 'undergraduate';
+    eduInstitution = '';
+    eduInstitutionId = undefined;
+    eduInstitutionQuery = '';
+    eduInstitutionDropdownOpen = false;
+    eduDegree = '';
+    eduFieldOfStudy = '';
+    eduDisciplineCategory = '';
+    eduStartYear = '';
+    eduEndYear = '';
+    eduCurrentlyStudying = false;
+  }
+
+  function startEditEducation(edu: EducationItem): void {
+    sectionError = null;
+    editingEducationId = edu.id;
+    eduQualificationLevel = edu.qualificationLevel;
+    eduInstitution = edu.institution;
+    eduInstitutionQuery = edu.institution;
+    eduInstitutionId = edu.institutionId ?? undefined;
+    eduInstitutionDropdownOpen = false;
+    eduDegree = edu.degree ?? '';
+    eduFieldOfStudy = edu.fieldOfStudy;
+    eduDisciplineCategory = edu.disciplineCategory ?? '';
+    eduStartYear = edu.startYear ? String(edu.startYear) : '';
+    eduEndYear = edu.endYear ? String(edu.endYear) : '';
+    eduCurrentlyStudying = edu.currentlyStudying;
+    document.getElementById('edu-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function saveEducation(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     sectionError = null;
+    if (!eduInstitution.trim()) {
+      sectionError = 'Please select or enter an institution.';
+      return;
+    }
     savingSection = 'education';
     try {
-      await profileApi.createEducation({
+      const payload = {
         qualificationLevel: eduQualificationLevel,
         institution: eduInstitution.trim(),
-        degree: eduDegree.trim(),
+        institutionId: eduInstitutionId,
+        degree: eduDegree.trim() || undefined,
         fieldOfStudy: eduFieldOfStudy.trim(),
         disciplineCategory: (eduDisciplineCategory || undefined) as
           | StemDisciplineCategory
@@ -418,20 +572,25 @@
         startYear: eduStartYear ? Number(eduStartYear) : undefined,
         endYear: !eduCurrentlyStudying && eduEndYear ? Number(eduEndYear) : undefined,
         currentlyStudying: eduCurrentlyStudying,
-        grade: eduGrade.trim() || undefined,
-      });
-      eduInstitution = '';
-      eduDegree = '';
-      eduFieldOfStudy = '';
-      eduStartYear = '';
-      eduEndYear = '';
-      eduGrade = '';
-      eduCurrentlyStudying = false;
+      };
+
+      if (editingEducationId) {
+        await profileApi.updateEducation(editingEducationId, payload);
+        pushToast({ tone: 'success', title: 'Education updated' });
+      } else {
+        await profileApi.createEducation(payload);
+        pushToast({ tone: 'success', title: 'Education added' });
+      }
+      resetEducationForm();
       const refreshed = await loadMyProfile();
       if (refreshed) hydrateFormsFromProfile(refreshed);
-      pushToast({ tone: 'success', title: 'Education added' });
     } catch (err) {
-      sectionError = err instanceof ApiError ? err.message : 'Failed to add education record.';
+      sectionError =
+        err instanceof ApiError
+          ? err.message
+          : editingEducationId
+            ? 'Failed to update education record.'
+            : 'Failed to add education record.';
     } finally {
       savingSection = null;
     }
@@ -440,6 +599,7 @@
   async function removeEducation(id: string): Promise<void> {
     try {
       await profileApi.deleteEducation(id);
+      if (editingEducationId === id) resetEducationForm();
       await loadMyProfile();
       pushToast({ tone: 'info', title: 'Education removed' });
     } catch (err) {
@@ -447,16 +607,45 @@
     }
   }
 
-  async function addExperience(event: SubmitEvent): Promise<void> {
+  // ==================== EXPERIENCE HANDLERS ====================
+
+  function resetExperienceForm(): void {
+    editingExperienceId = null;
+    expType = 'internship';
+    expEmploymentType = '';
+    expTitle = '';
+    expOrganization = '';
+    expLocation = '';
+    expStartYear = '';
+    expEndYear = '';
+    expCurrentlyWorking = false;
+    expUrl = '';
+  }
+
+  function startEditExperience(exp: ExperienceItem): void {
+    sectionError = null;
+    editingExperienceId = exp.id;
+    expType = exp.type;
+    expEmploymentType =
+      exp.employmentType && ['full_time', 'part_time', 'other'].includes(exp.employmentType)
+        ? exp.employmentType
+        : '';
+    expTitle = exp.title;
+    expOrganization = exp.organization;
+    expLocation = exp.location ?? '';
+    expStartYear = exp.startYear ? String(exp.startYear) : '';
+    expEndYear = exp.endYear ? String(exp.endYear) : '';
+    expCurrentlyWorking = exp.currentlyWorkingHere;
+    expUrl = exp.url ?? '';
+    document.getElementById('exp-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function saveExperience(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     sectionError = null;
     savingSection = 'experience';
     try {
-      const skills = expSkillsCsv
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      await profileApi.createExperience({
+      const payload = {
         type: expType,
         employmentType: (expEmploymentType || undefined) as EmploymentType | undefined,
         title: expTitle.trim(),
@@ -465,23 +654,24 @@
         startYear: expStartYear ? Number(expStartYear) : undefined,
         endYear: !expCurrentlyWorking && expEndYear ? Number(expEndYear) : undefined,
         currentlyWorkingHere: expCurrentlyWorking,
-        description: expDescription.trim() || undefined,
-        skills: skills.length > 0 ? skills : undefined,
         url: expUrl.trim() || undefined,
-      });
-      expTitle = '';
-      expOrganization = '';
-      expLocation = '';
-      expStartYear = '';
-      expEndYear = '';
-      expDescription = '';
-      expSkillsCsv = '';
-      expUrl = '';
-      expCurrentlyWorking = false;
+      };
+      if (editingExperienceId) {
+        await profileApi.updateExperience(editingExperienceId, payload);
+        pushToast({ tone: 'success', title: 'Experience updated' });
+      } else {
+        await profileApi.createExperience(payload);
+        pushToast({ tone: 'success', title: 'Experience added' });
+      }
+      resetExperienceForm();
       await loadMyProfile();
-      pushToast({ tone: 'success', title: 'Experience added' });
     } catch (err) {
-      sectionError = err instanceof ApiError ? err.message : 'Failed to add experience record.';
+      sectionError =
+        err instanceof ApiError
+          ? err.message
+          : editingExperienceId
+            ? 'Failed to update experience record.'
+            : 'Failed to add experience record.';
     } finally {
       savingSection = null;
     }
@@ -490,12 +680,15 @@
   async function removeExperience(id: string): Promise<void> {
     try {
       await profileApi.deleteExperience(id);
+      if (editingExperienceId === id) resetExperienceForm();
       await loadMyProfile();
       pushToast({ tone: 'info', title: 'Experience removed' });
     } catch (err) {
       sectionError = err instanceof ApiError ? err.message : 'Failed to delete experience record.';
     }
   }
+
+  // ==================== EXPERTISE & 90-SKILL MATRIX HANDLERS ====================
 
   async function saveExpertise(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -524,97 +717,110 @@
     }
   }
 
-  async function addSkill(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
-    if (!newSkillName.trim()) return;
-    sectionError = null;
-    savingSection = 'skill';
-    try {
-      await profileApi.createSkill({
-        category: newSkillCategory,
-        skillName: newSkillName.trim(),
-        proficiencyLevel: newSkillProficiency,
-      });
-      newSkillName = '';
-      await loadMyProfile();
-      pushToast({ tone: 'success', title: 'Skill added' });
-    } catch (err) {
-      sectionError = err instanceof ApiError ? err.message : 'Failed to add skill.';
-    } finally {
-      savingSection = null;
+  function toggleSkillSelection(category: SkillCategory, skillName: string): void {
+    const key = skillSelectionKey(category, skillName);
+    if (selectedSkillKeys.includes(key)) {
+      selectedSkillKeys = selectedSkillKeys.filter((k) => k !== key);
+    } else {
+      selectedSkillKeys = [...selectedSkillKeys, key];
     }
   }
 
-  async function removeSkill(id: string): Promise<void> {
-    try {
-      await profileApi.deleteSkill(id);
-      await loadMyProfile();
-      pushToast({ tone: 'info', title: 'Skill removed' });
-    } catch (err) {
-      sectionError = err instanceof ApiError ? err.message : 'Failed to remove skill.';
-    }
-  }
-
-  async function saveAbout(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
+  async function saveSelectedSkills(): Promise<void> {
     sectionError = null;
-    savingSection = 'about';
+    savingSection = 'skills';
     try {
-      const updated = await profileApi.updateAbout({
-        headline: headline.trim() || null,
-        bio: bio.trim() || null,
-        professionalSummary: professionalSummary.trim() || null,
+      const catalogLookup = new Map<string, { category: SkillCategory; skillName: string }>();
+      for (const group of SKILL_CATEGORIES_CATALOG) {
+        for (const s of group.skills) {
+          catalogLookup.set(skillSelectionKey(group.code, s), {
+            category: group.code,
+            skillName: s,
+          });
+        }
+      }
+      // Preserve any previously saved custom skills still selected
+      for (const existing of $profileState.profile?.skills ?? []) {
+        const key = skillSelectionKey(existing.category, existing.skillName);
+        if (!catalogLookup.has(key)) {
+          catalogLookup.set(key, { category: existing.category, skillName: existing.skillName });
+        }
+      }
+
+      const payload = selectedSkillKeys
+        .map((key) => catalogLookup.get(key))
+        .filter((item): item is { category: SkillCategory; skillName: string } => Boolean(item));
+
+      await profileApi.syncSkills(payload);
+      const refreshed = await loadMyProfile();
+      if (refreshed) hydrateFormsFromProfile(refreshed);
+      pushToast({
+        tone: 'success',
+        title: 'Skills saved',
+        message: `${payload.length} skill${payload.length === 1 ? '' : 's'} saved to your profile.`,
       });
-      setProfile(updated);
-      pushToast({ tone: 'success', title: 'About section saved' });
       void refreshBadges(true);
     } catch (err) {
-      sectionError = err instanceof ApiError ? err.message : 'Failed to update about section.';
+      sectionError = err instanceof ApiError ? err.message : 'Failed to save selected skills.';
     } finally {
       savingSection = null;
     }
   }
 
-  async function addOrUpdateSocialLink(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
-    if (!socialUrl.trim()) return;
+  // ==================== ADDITIONAL INFORMATION HANDLERS ====================
+
+  function resetAdditionalInfoForm(): void {
+    editingAdditionalInfoId = null;
+    addInfoHeading = '';
+    addInfoContent = '';
+  }
+
+  function startEditAdditionalInfo(item: AdditionalInfoItem): void {
     sectionError = null;
-    savingSection = 'social';
+    editingAdditionalInfoId = item.id;
+    addInfoHeading = item.heading;
+    addInfoContent = item.content;
+  }
+
+  async function saveAdditionalInfo(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    if (!addInfoHeading.trim() || !addInfoContent.trim()) return;
+    sectionError = null;
+    savingSection = 'additional';
     try {
-      const existing = ($profileState.profile?.socialLinks ?? []).filter(
-        (item) => item.platform !== socialPlatform,
-      );
-      await profileApi.upsertSocialLinks({
-        links: [
-          ...existing.map((item) => ({
-            platform: item.platform,
-            label: item.label,
-            url: item.url,
-          })),
-          {
-            platform: socialPlatform,
-            label: socialLabel.trim() || socialPlatform,
-            url: socialUrl.trim(),
-          },
-        ],
-      });
-      socialUrl = '';
+      if (editingAdditionalInfoId) {
+        await profileApi.updateAdditionalInfo(editingAdditionalInfoId, {
+          heading: addInfoHeading.trim(),
+          content: addInfoContent.trim(),
+        });
+        pushToast({ tone: 'success', title: 'Section updated' });
+      } else {
+        await profileApi.createAdditionalInfo({
+          heading: addInfoHeading.trim(),
+          content: addInfoContent.trim(),
+        });
+        pushToast({ tone: 'success', title: 'Additional information added' });
+      }
+      resetAdditionalInfoForm();
       await loadMyProfile();
-      pushToast({ tone: 'success', title: 'Social link saved' });
+      void refreshBadges(true);
     } catch (err) {
-      sectionError = err instanceof ApiError ? err.message : 'Failed to save social link.';
+      sectionError =
+        err instanceof ApiError ? err.message : 'Failed to save additional information.';
     } finally {
       savingSection = null;
     }
   }
 
-  async function removeSocialLink(id: string): Promise<void> {
+  async function removeAdditionalInfo(id: string): Promise<void> {
     try {
-      await profileApi.deleteSocialLink(id);
+      await profileApi.deleteAdditionalInfo(id);
+      if (editingAdditionalInfoId === id) resetAdditionalInfoForm();
       await loadMyProfile();
-      pushToast({ tone: 'info', title: 'Social link removed' });
+      pushToast({ tone: 'info', title: 'Section removed' });
     } catch (err) {
-      sectionError = err instanceof ApiError ? err.message : 'Failed to delete social link.';
+      sectionError =
+        err instanceof ApiError ? err.message : 'Failed to remove additional information.';
     }
   }
 </script>
@@ -708,13 +914,13 @@
               id="p-headline"
               label={$t.forms.headline}
               bind:value={headline}
-              placeholder="BTech CSE @ IIT Bombay | Autonomous Systems"
+              placeholder="e.g., Mechanical Design Engineer | Hardware Prototyping"
               maxlength={120}
             />
 
             <ChipGroup
               label={$t.forms.accountPersona}
-              hint="Select one or more roles. The first selected role is your primary persona."
+              hint="Select one or more roles (e.g., Researcher + Startup). The first selected role is your primary persona."
               options={accountTypeOptions}
               bind:selected={accountTypes}
               max={8}
@@ -747,8 +953,20 @@
             {/if}
 
             <div class="two-col">
-              <Input id="p-college" label={$t.forms.collegeUniversity} bind:value={college} maxlength={200} />
-              <Input id="p-branch" label={$t.forms.branchDepartment} bind:value={branch} maxlength={150} />
+              <Input
+                id="p-college"
+                label={$t.forms.collegeUniversity}
+                bind:value={college}
+                placeholder="e.g., ABC University"
+                maxlength={200}
+              />
+              <Input
+                id="p-branch"
+                label={$t.forms.branchDepartment}
+                bind:value={branch}
+                placeholder="e.g., Mechanical Engineering"
+                maxlength={150}
+              />
             </div>
 
             <div class="three-col">
@@ -859,79 +1077,158 @@
                 {#each profile.education as edu (edu.id)}
                   <div class="record-row">
                     <div>
-                      <strong>{edu.degree} · {edu.fieldOfStudy}</strong>
+                      <strong>
+                        {edu.degree ? `${edu.degree} · ` : ''}{edu.fieldOfStudy}
+                      </strong>
                       <p class="muted">{edu.institution}</p>
                       <small class="muted">
-                        {edu.qualificationLevel} · {edu.startYear ?? '—'} – {edu.currentlyStudying
+                        {edu.qualificationLevel.replace(/_/g, ' ')} · {edu.startYear ?? '—'} – {edu.currentlyStudying
                           ? 'Present'
                           : (edu.endYear ?? '—')}
-                        {edu.grade ? ` · ${edu.grade}` : ''}
                       </small>
                     </div>
-                    <Button variant="ghost" size="sm" onclick={() => removeEducation(edu.id)}>
-                      Remove
-                    </Button>
+                    <div class="record-actions">
+                      <Button variant="outline" size="sm" onclick={() => startEditEducation(edu)}>
+                        Edit
+                      </Button>
+                      <Button variant="ghost" size="sm" onclick={() => removeEducation(edu.id)}>
+                        {$t.ui.remove}
+                      </Button>
+                    </div>
                   </div>
                 {/each}
               </div>
             {/if}
           </Card>
 
-          <Card title={$t.ui.addEducationBtn} subtitle={$t.ui.educationSubtitle}>
-            <form class="form-stack" onsubmit={addEducation}>
-              <Select
-                id="edu-qual"
-                label={$t.forms.qualificationLevel}
-                options={qualificationOptions.length > 0
-                  ? qualificationOptions
-                  : [{ value: 'undergraduate', label: 'Undergraduate' }]}
-                bind:value={eduQualificationLevel}
-                required
-              />
-              <Input
-                id="edu-inst"
-                label={$t.forms.institution}
-                bind:value={eduInstitution}
-                placeholder="IIT Bombay"
-                required
-              />
-              <div class="two-col">
-                <Input id="edu-deg" label={$t.forms.degreeCourse} bind:value={eduDegree} placeholder="BTech" required />
-                <Input
-                  id="edu-field"
-                  label={$t.forms.fieldOfStudy}
-                  bind:value={eduFieldOfStudy}
-                  placeholder="Computer Science"
+          <div id="edu-form-card">
+            <Card
+              title={editingEducationId ? 'Edit Education' : $t.ui.addEducationBtn}
+              subtitle={$t.ui.educationSubtitle}
+            >
+              <form class="form-stack" onsubmit={saveEducation}>
+                <Select
+                  id="edu-qual"
+                  label={$t.forms.qualificationLevel}
+                  options={qualificationOptions.length > 0
+                    ? qualificationOptions
+                    : [{ value: 'undergraduate', label: 'Undergraduate' }]}
+                  bind:value={eduQualificationLevel}
                   required
                 />
-              </div>
-              <Select
-                id="edu-stem"
-                label={$t.forms.stemCategoryOptional}
-                options={stemCategoryOptions}
-                placeholder="Select category"
-                bind:value={eduDisciplineCategory}
-              />
-              <div class="three-col">
-                <Input id="edu-sy" label={$t.forms.startYear} type="number" bind:value={eduStartYear} placeholder="2023" />
-                <Input
-                  id="edu-ey"
-                  label={$t.forms.endYear}
-                  type="number"
-                  bind:value={eduEndYear}
-                  placeholder="2027"
-                  disabled={eduCurrentlyStudying}
+
+                <!-- Searchable Indian University / Institution Dropdown -->
+                <div class="relative flex flex-col gap-1.5">
+                  <label class="text-sm font-semibold text-slate-900" for="edu-inst-search">
+                    {$t.forms.institution}
+                    <span class="ml-0.5 text-rose-600" aria-hidden="true">*</span>
+                  </label>
+                  <div class="relative">
+                    <input
+                      id="edu-inst-search"
+                      type="text"
+                      value={eduInstitutionQuery}
+                      placeholder="Search university / institute (e.g., ABC University)"
+                      autocomplete="off"
+                      required
+                      onfocus={() => (eduInstitutionDropdownOpen = true)}
+                      oninput={(e) => handleInstitutionInput(e.currentTarget.value)}
+                      onblur={() => setTimeout(() => (eduInstitutionDropdownOpen = false), 180)}
+                      class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-3 focus:ring-indigo-500/15"
+                    />
+                    {#if eduInstitutionDropdownOpen}
+                      <div
+                        class="absolute top-full right-0 left-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg"
+                        role="listbox"
+                      >
+                        {#if filteredInstitutions.length > 0}
+                          {#each filteredInstitutions as inst (inst.name)}
+                            <button
+                              type="button"
+                              onmousedown={(e) => {
+                                e.preventDefault();
+                                selectInstitution(inst);
+                              }}
+                              class="flex w-full cursor-pointer flex-col items-start px-3.5 py-2 text-left text-xs transition hover:bg-[#F5F3FF]"
+                            >
+                              <strong class="font-semibold text-slate-900">{inst.name}</strong>
+                              {#if inst.city || inst.state}
+                                <span class="text-[11px] text-slate-500">
+                                  {[inst.city, inst.state].filter(Boolean).join(', ')}
+                                </span>
+                              {/if}
+                            </button>
+                          {/each}
+                        {:else}
+                          <div class="px-3.5 py-2 text-xs text-slate-500">
+                            No exact match in master list — your entered institution name will be saved.
+                          </div>
+                        {/if}
+                      </div>
+                    {/if}
+                  </div>
+                  <p class="text-xs text-slate-500">
+                    Select from the master list of Indian universities &amp; institutes, or type your institution name if not listed.
+                  </p>
+                </div>
+
+                <div class="two-col">
+                  <Input
+                    id="edu-deg"
+                    label="{$t.forms.degreeCourse} (optional)"
+                    bind:value={eduDegree}
+                    placeholder="e.g., BTech, MTech, PhD"
+                  />
+                  <Input
+                    id="edu-field"
+                    label={$t.forms.fieldOfStudy}
+                    bind:value={eduFieldOfStudy}
+                    placeholder="Mechanical Engineering"
+                    required
+                  />
+                </div>
+                <Select
+                  id="edu-stem"
+                  label={$t.forms.stemCategoryOptional}
+                  options={stemCategoryOptions}
+                  placeholder="Select category"
+                  bind:value={eduDisciplineCategory}
                 />
-                <Input id="edu-grade" label={$t.forms.gradeCgpa} bind:value={eduGrade} placeholder="9.1 CGPA" />
-              </div>
-              <Checkbox id="edu-curr" label={$t.forms.currentlyStudying} bind:checked={eduCurrentlyStudying} />
-              <div class="form-footer">
-                <Button type="submit" variant="primary" loading={savingSection === 'education'}>
-                  {$t.profile.saveChanges}
-                </Button>
-              </div>
-            </form>
-          </Card>
+                <div class="two-col">
+                  <Input
+                    id="edu-sy"
+                    label={$t.forms.startYear}
+                    type="number"
+                    bind:value={eduStartYear}
+                    placeholder="2023"
+                  />
+                  <Input
+                    id="edu-ey"
+                    label={$t.forms.endYear}
+                    type="number"
+                    bind:value={eduEndYear}
+                    placeholder="2027"
+                    disabled={eduCurrentlyStudying}
+                  />
+                </div>
+                <Checkbox
+                  id="edu-curr"
+                  label={$t.forms.currentlyStudying}
+                  bind:checked={eduCurrentlyStudying}
+                />
+                <div class="form-footer gap-2">
+                  {#if editingEducationId}
+                    <Button type="button" variant="outline" onclick={resetEducationForm}>
+                      Cancel Edit
+                    </Button>
+                  {/if}
+                  <Button type="submit" variant="primary" loading={savingSection === 'education'}>
+                    {editingEducationId ? 'Update Education' : $t.profile.saveChanges}
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          </div>
         </div>
 
       <!-- TAB 3: EXPERIENCE -->
@@ -948,89 +1245,95 @@
                       <strong>{exp.title}</strong>
                       <p class="muted">{exp.organization}{exp.location ? ` · ${exp.location}` : ''}</p>
                       <small class="muted">
-                        {exp.type} · {exp.startYear ?? '—'} – {exp.currentlyWorkingHere
+                        {exp.type.replace(/_/g, ' ')}{exp.employmentType ? ` · ${exp.employmentType.replace(/_/g, ' ')}` : ''} · {exp.startYear ?? '—'} – {exp.currentlyWorkingHere
                           ? 'Present'
                           : (exp.endYear ?? '—')}
                       </small>
                     </div>
-                    <Button variant="ghost" size="sm" onclick={() => removeExperience(exp.id)}>
-                      {$t.ui.remove}
-                    </Button>
+                    <div class="record-actions">
+                      <Button variant="outline" size="sm" onclick={() => startEditExperience(exp)}>
+                        Edit
+                      </Button>
+                      <Button variant="ghost" size="sm" onclick={() => removeExperience(exp.id)}>
+                        {$t.ui.remove}
+                      </Button>
+                    </div>
                   </div>
                 {/each}
               </div>
             {/if}
           </Card>
 
-          <Card title={$t.ui.addExperienceBtn} subtitle={$t.ui.experienceSubtitle}>
-            <form class="form-stack" onsubmit={addExperience}>
-              <div class="two-col">
-                <Select
-                  id="exp-type"
-                  label={$t.forms.experienceType}
-                  options={experienceTypeOptions.length > 0
-                    ? experienceTypeOptions
-                    : [{ value: 'internship', label: 'Internship' }]}
-                  bind:value={expType}
-                  required
-                />
-                <Select
-                  id="exp-emp"
-                  label={$t.forms.employmentType}
-                  options={employmentTypeOptions}
-                  placeholder="Optional"
-                  bind:value={expEmploymentType}
-                />
-              </div>
-              <div class="two-col">
-                <Input id="exp-title" label={$t.forms.roleTitle} bind:value={expTitle} placeholder="Robotics Intern" required />
-                <Input
-                  id="exp-org"
-                  label={$t.forms.organizationLab}
-                  bind:value={expOrganization}
-                  placeholder="IISc Autonomous Systems Lab"
-                  required
-                />
-              </div>
-              <div class="three-col">
-                <Input id="exp-loc" label={$t.forms.location} bind:value={expLocation} placeholder="Bengaluru" />
-                <Input id="exp-sy" label={$t.forms.startYear} type="number" bind:value={expStartYear} placeholder="2025" />
-                <Input
-                  id="exp-ey"
-                  label={$t.forms.endYear}
-                  type="number"
-                  bind:value={expEndYear}
-                  placeholder="2025"
-                  disabled={expCurrentlyWorking}
-                />
-              </div>
-              <Checkbox id="exp-curr" label={$t.forms.currentlyWorking} bind:checked={expCurrentlyWorking} />
-              <Input
-                id="exp-skills"
-                label={$t.forms.skillsUsed}
-                bind:value={expSkillsCsv}
-                placeholder="ROS2, C++, PyTorch"
-              />
-              <Input id="exp-url" label={$t.forms.projectOrgUrl} type="url" bind:value={expUrl} placeholder="https://..." />
-              <Textarea
-                id="exp-desc"
-                label={$t.forms.description}
-                bind:value={expDescription}
-                rows={3}
-                maxlength={3000}
-              />
-              <div class="form-footer">
-                <Button type="submit" variant="primary" loading={savingSection === 'experience'}>
-                  {$t.profile.saveChanges}
-                </Button>
-              </div>
-            </form>
-          </Card>
+          <div id="exp-form-card">
+            <Card
+              title={editingExperienceId ? 'Edit Experience' : $t.ui.addExperienceBtn}
+              subtitle={$t.ui.experienceSubtitle}
+            >
+              <form class="form-stack" onsubmit={saveExperience}>
+                <div class="two-col">
+                  <Select
+                    id="exp-type"
+                    label={$t.forms.experienceType}
+                    options={experienceTypeOptions}
+                    bind:value={expType}
+                    required
+                  />
+                  <Select
+                    id="exp-emp"
+                    label={$t.forms.employmentType}
+                    options={employmentTypeOptions}
+                    placeholder="Optional"
+                    bind:value={expEmploymentType}
+                  />
+                </div>
+                <div class="two-col">
+                  <Input
+                    id="exp-title"
+                    label={$t.forms.roleTitle}
+                    bind:value={expTitle}
+                    placeholder="e.g., Mechanical Design Intern"
+                    required
+                  />
+                  <Input
+                    id="exp-org"
+                    label={$t.forms.organizationLab}
+                    bind:value={expOrganization}
+                    placeholder="e.g., Bharat Precision Engineering Lab"
+                    required
+                  />
+                </div>
+                <div class="three-col">
+                  <Input id="exp-loc" label={$t.forms.location} bind:value={expLocation} placeholder="Bengaluru" />
+                  <Input id="exp-sy" label={$t.forms.startYear} type="number" bind:value={expStartYear} placeholder="2025" />
+                  <Input
+                    id="exp-ey"
+                    label={$t.forms.endYear}
+                    type="number"
+                    bind:value={expEndYear}
+                    placeholder="2026"
+                    disabled={expCurrentlyWorking}
+                  />
+                </div>
+                <Checkbox id="exp-curr" label={$t.forms.currentlyWorking} bind:checked={expCurrentlyWorking} />
+                <Input id="exp-url" label={$t.forms.projectOrgUrl} type="url" bind:value={expUrl} placeholder="https://..." />
+                <div class="form-footer gap-2">
+                  {#if editingExperienceId}
+                    <Button type="button" variant="outline" onclick={resetExperienceForm}>
+                      Cancel Edit
+                    </Button>
+                  {/if}
+                  <Button type="submit" variant="primary" loading={savingSection === 'experience'}>
+                    {editingExperienceId ? 'Update Experience' : $t.profile.saveChanges}
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          </div>
         </div>
 
-      <!-- TAB 4: EXPERTISE & SKILLS -->
+      <!-- TAB 4: EXPERTISE & 90-SKILL CHECKBOX MATRIX -->
       {:else if activeTab === 'expertise'}
-        <div class="section-grid">
+        <div class="flex flex-col gap-5">
           <Card title={$t.portfolio.broadDomains} subtitle={$t.ui.expertiseSubtitle}>
             <form class="form-stack" onsubmit={saveExpertise}>
               {#if domainOptions.length > 0}
@@ -1041,18 +1344,20 @@
                   max={10}
                 />
               {/if}
-              <Input
-                id="exp-aoi"
-                label={$t.forms.areasOfInterest}
-                bind:value={areasOfInterestCsv}
-                placeholder="Precision Agriculture, Autonomous Drones"
-              />
-              <Input
-                id="exp-tags"
-                label={$t.forms.discoveryTags}
-                bind:value={interestsCsv}
-                placeholder="hackathons, deep-tech, open-hardware"
-              />
+              <div class="two-col">
+                <Input
+                  id="exp-aoi"
+                  label={$t.forms.areasOfInterest}
+                  bind:value={areasOfInterestCsv}
+                  placeholder="Mechanical Design, Prototyping, Renewable Energy"
+                />
+                <Input
+                  id="exp-tags"
+                  label={$t.forms.discoveryTags}
+                  bind:value={interestsCsv}
+                  placeholder="hardware, cad-design, manufacturing"
+                />
+              </div>
               <div class="form-footer">
                 <Button type="submit" variant="primary" loading={savingSection === 'expertise'}>
                   {$t.profile.saveChanges}
@@ -1061,132 +1366,168 @@
             </form>
           </Card>
 
-          <Card title="{$t.portfolio.skills} ({profile.skills.length})" subtitle={$t.ui.skillsSubtitle}>
-            {#if profile.skills.length > 0}
-              <div class="skills-list">
-                {#each profile.skills as skill (skill.id)}
-                  <div class="skill-pill">
-                    <Badge tone="moss">
-                      {skill.skillName}{skill.proficiencyLevel ? ` · ${skill.proficiencyLevel}` : ''}
-                    </Badge>
-                    <button
-                      type="button"
-                      class="skill-remove"
-                      onclick={() => removeSkill(skill.id)}
-                      aria-label="Remove {skill.skillName}"
-                    >
-                      ×
-                    </button>
-                  </div>
-                {/each}
-              </div>
-            {:else}
-              <p class="muted" style="margin-bottom: 1rem;">{$t.ui.noSkillsYet}</p>
-            {/if}
-
-            <form class="form-stack" style="margin-top: 1.25rem;" onsubmit={addSkill}>
-              <Select
-                id="sk-cat"
-                label={$t.forms.category}
-                options={skillCategoryOptions.length > 0
-                  ? skillCategoryOptions
-                  : [{ value: 'digital_analytical', label: 'Digital and analytical skills' }]}
-                bind:value={newSkillCategory}
-              />
-              <div class="two-col">
-                <Input
-                  id="sk-name"
-                  label={$t.forms.skillName}
-                  bind:value={newSkillName}
-                  placeholder="AI and Machine Learning"
-                  required
-                />
-                <Select
-                  id="sk-prof"
-                  label={$t.forms.proficiency}
-                  options={proficiencyOptions}
-                  bind:value={newSkillProficiency}
-                />
-              </div>
-              <div class="form-footer">
-                <Button type="submit" variant="secondary" loading={savingSection === 'skill'}>
-                  {$t.profile.saveChanges}
+          <Card
+            title="{$t.portfolio.skills} ({selectedSkillKeys.length} selected)"
+            subtitle="Select all skills that apply across all 9 categories — multiple selections allowed."
+          >
+            <div class="flex flex-col gap-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="relative flex-1 min-w-[220px]">
+                  <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
+                    <Icon name="search" size={14} />
+                  </span>
+                  <input
+                    type="search"
+                    bind:value={skillFilterQuery}
+                    placeholder="Filter skills (e.g., SolidWorks, ANSYS, Prototyping, Patent Research)..."
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-xs text-slate-800 outline-none focus:border-[#6D4AFF] focus:bg-white"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  loading={savingSection === 'skills'}
+                  onclick={() => void saveSelectedSkills()}
+                >
+                  Save Selected Skills ({selectedSkillKeys.length})
                 </Button>
               </div>
-            </form>
+
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {#each filteredSkillGroups as group (group.code)}
+                  {@const groupSelectedCount = group.skills.filter((s) =>
+                    selectedSkillKeys.includes(skillSelectionKey(group.code, s)),
+                  ).length}
+                  <fieldset class="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
+                    <legend class="px-1 text-xs font-extrabold tracking-wide text-[#1E1B4B]">
+                      {group.label}
+                      {#if groupSelectedCount > 0}
+                        <span class="ml-1.5 rounded-full bg-[#6D4AFF] px-2 py-0.5 text-[10px] font-bold text-white">
+                          {groupSelectedCount}
+                        </span>
+                      {/if}
+                    </legend>
+                    <div class="flex flex-col gap-1.5">
+                      {#each group.skills as skillName (skillSelectionKey(group.code, skillName))}
+                        {@const checked = selectedSkillKeys.includes(
+                          skillSelectionKey(group.code, skillName),
+                        )}
+                        <label
+                          class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs font-medium transition {checked
+                            ? 'bg-[#F3F0FF] font-semibold text-[#4C1D95]'
+                            : 'text-slate-700 hover:bg-white'}"
+                        >
+                          <input
+                            type="checkbox"
+                            {checked}
+                            onchange={() => toggleSkillSelection(group.code, skillName)}
+                            class="h-4 w-4 shrink-0 rounded border-slate-300 accent-[#6D4AFF]"
+                          />
+                          <span>{skillName}</span>
+                        </label>
+                      {/each}
+                    </div>
+                  </fieldset>
+                {/each}
+              </div>
+
+              <div class="form-footer">
+                <Button
+                  type="button"
+                  variant="primary"
+                  loading={savingSection === 'skills'}
+                  onclick={() => void saveSelectedSkills()}
+                >
+                  Save Selected Skills ({selectedSkillKeys.length})
+                </Button>
+              </div>
+            </div>
           </Card>
         </div>
 
-      <!-- TAB 5: ABOUT & SOCIAL LINKS -->
-      {:else if activeTab === 'about'}
+      <!-- TAB 5: + ADDITIONAL INFORMATION (Awards, Achievements, Publications, Patents) -->
+      {:else if activeTab === 'additional'}
         <div class="section-grid">
-          <Card title={$t.portfolio.about} subtitle={$t.ui.aboutSubtitle}>
-            <form class="form-stack" onsubmit={saveAbout}>
-              <Input id="ab-headline" label={$t.forms.headline} bind:value={headline} maxlength={120} />
-              <Textarea
-                id="ab-bio"
-                label={$t.forms.shortBio}
-                bind:value={bio}
-                rows={3}
-                maxlength={280}
-                placeholder="Brief intro shown at the top of your portfolio."
-              />
-              <Textarea
-                id="ab-summary"
-                label={$t.forms.professionalSummary}
-                bind:value={professionalSummary}
-                rows={6}
-                maxlength={1000}
-                placeholder="Share your research background, current builds, and collaboration goals."
-              />
-              <div class="form-footer">
-                <Button type="submit" variant="primary" loading={savingSection === 'about'}>
-                  {$t.profile.saveChanges}
-                </Button>
-              </div>
-            </form>
-          </Card>
-
-          <Card title={$t.portfolio.socialLinks} subtitle={$t.ui.socialSubtitle}>
-            {#if profile.socialLinks.length > 0}
-              <div class="record-list" style="margin-bottom: 1.25rem;">
-                {#each profile.socialLinks as link (link.id)}
+          <Card
+            title="Additional Information ({profile.additionalInfo?.length ?? 0})"
+            subtitle="Highlight your awards, achievements, publications, patents, or custom milestones."
+          >
+            {#if !profile.additionalInfo || profile.additionalInfo.length === 0}
+              <p class="muted">
+                No additional sections added yet. Use the form to add headings like Awards, Achievements, Publications, or Patents.
+              </p>
+            {:else}
+              <div class="record-list">
+                {#each profile.additionalInfo as item (item.id)}
                   <div class="record-row">
-                    <div>
-                      <strong>{link.label}</strong>
-                      <p class="muted"><a href={link.url} target="_blank" rel="noreferrer">{link.url}</a></p>
+                    <div class="min-w-0 flex-1">
+                      <strong class="block text-sm font-bold text-[#1E1B4B]">{item.heading}</strong>
+                      <p class="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-600">
+                        {item.content}
+                      </p>
                     </div>
-                    <Button variant="ghost" size="sm" onclick={() => removeSocialLink(link.id)}>
-                      {$t.ui.remove}
-                    </Button>
+                    <div class="record-actions">
+                      <Button variant="outline" size="sm" onclick={() => startEditAdditionalInfo(item)}>
+                        Edit
+                      </Button>
+                      <Button variant="ghost" size="sm" onclick={() => removeAdditionalInfo(item.id)}>
+                        {$t.ui.remove}
+                      </Button>
+                    </div>
                   </div>
                 {/each}
               </div>
             {/if}
+          </Card>
 
-            <form class="form-stack" onsubmit={addOrUpdateSocialLink}>
-              <div class="two-col">
-                <Select
-                  id="soc-plat"
-                  label={$t.forms.platform}
-                  options={socialPlatformOptions.length > 0
-                    ? socialPlatformOptions
-                    : [{ value: 'github', label: 'GitHub' }]}
-                  bind:value={socialPlatform}
-                />
-                <Input id="soc-lbl" label={$t.forms.displayLabel} bind:value={socialLabel} placeholder="GitHub" required />
+          <Card
+            title={editingAdditionalInfoId ? 'Edit Section' : '+ Add Additional Information'}
+            subtitle="Choose a preset heading or type your own heading."
+          >
+            <form class="form-stack" onsubmit={saveAdditionalInfo}>
+              <div class="flex flex-wrap gap-1.5">
+                {#each ADDITIONAL_INFO_PRESETS as preset (preset)}
+                  <button
+                    type="button"
+                    onclick={() => (addInfoHeading = preset)}
+                    class="cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition {addInfoHeading ===
+                    preset
+                      ? 'border-[#6D4AFF] bg-[#6D4AFF] text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-[#6D4AFF]'}"
+                  >
+                    + {preset}
+                  </button>
+                {/each}
               </div>
+
               <Input
-                id="soc-url"
-                label={$t.forms.profileUrl}
-                type="url"
-                bind:value={socialUrl}
-                placeholder="https://github.com/your-handle"
+                id="add-info-heading"
+                label="Section Heading"
+                bind:value={addInfoHeading}
+                placeholder="e.g., Awards, Achievements, Publications, Patents"
+                required
+                maxlength={120}
+              />
+
+              <Textarea
+                id="add-info-content"
+                label="Details"
+                bind:value={addInfoContent}
+                rows={5}
+                maxlength={3000}
+                placeholder="List your awards, patents, publications, or key recognitions..."
                 required
               />
-              <div class="form-footer">
-                <Button type="submit" variant="secondary" loading={savingSection === 'social'}>
-                  {$t.profile.saveChanges}
+
+              <div class="form-footer gap-2">
+                {#if editingAdditionalInfoId}
+                  <Button type="button" variant="outline" onclick={resetAdditionalInfoForm}>
+                    Cancel Edit
+                  </Button>
+                {/if}
+                <Button type="submit" variant="primary" loading={savingSection === 'additional'}>
+                  {editingAdditionalInfoId ? 'Update Section' : 'Add Section'}
                 </Button>
               </div>
             </form>
@@ -1218,8 +1559,14 @@
 
 <style>
   .profile-page {
-    padding: 2rem 1.25rem 3rem;
+    padding: 1.5rem 1rem calc(5rem + env(safe-area-inset-bottom, 0px));
     flex: 1;
+  }
+
+  @media (min-width: 640px) {
+    .profile-page {
+      padding: 2rem 1.25rem 3.5rem;
+    }
   }
 
   .profile-page__loading {
@@ -1337,30 +1684,11 @@
     padding-bottom: 0;
   }
 
-  .skills-list {
+  .record-actions {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  .skill-pill {
-    display: inline-flex;
     align-items: center;
-    gap: 0.2rem;
-  }
-
-  .skill-remove {
-    border: none;
-    background: transparent;
-    color: var(--c47-ash);
-    font-size: 1.05rem;
-    cursor: pointer;
-    line-height: 1;
-    padding: 0 0.2rem;
-  }
-
-  .skill-remove:hover {
-    color: var(--c47-ember);
+    gap: 0.35rem;
+    flex-shrink: 0;
   }
 
   @media (max-width: 900px) {

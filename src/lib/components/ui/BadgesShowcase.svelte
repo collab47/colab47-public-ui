@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { BadgeCategory, BadgeTier, UserBadgesSummary } from '$lib/api/badges.api';
   import Badge from './Badge.svelte';
-  import Icon, { type IconName } from './Icon.svelte';
+  import BadgeIcon from './BadgeIcon.svelte';
+  import Icon from './Icon.svelte';
 
   interface Props {
     summary: UserBadgesSummary;
@@ -50,26 +51,10 @@
     },
   };
 
-  const VALID_ICONS = new Set<string>([
-    'image',
-    'eye',
-    'message-square',
-    'heart',
-    'sparkles',
-    'rocket',
-    'layers',
-    'award',
-    'user',
-    'users',
-    'shield-check',
-  ]);
-
-  function resolveIcon(name: string): IconName {
-    return (VALID_ICONS.has(name) ? name : 'award') as IconName;
-  }
+  const earnedBadges = $derived(summary.badges.filter((b) => b.earned));
 
   const visibleBadges = $derived.by(() => {
-    const base = publicOnly ? summary.badges.filter((b) => b.earned) : summary.badges;
+    const base = publicOnly ? earnedBadges : summary.badges;
     if (selectedCategory === 'all') return base;
     return base.filter((b) => b.category === selectedCategory);
   });
@@ -92,22 +77,35 @@
           {summary.earnedCount} / {summary.totalBadges} Badges · {summary.totalPoints} pts
         </strong>
       </div>
-      <Icon name="award" size={20} class="shrink-0 text-amber-500" />
+      <BadgeIcon badgeCode="power_innovator" tier="gold" earned={true} size={36} />
     </div>
 
-    {#if summary.badges.filter((b) => b.earned).length === 0}
-      <p class="text-xs text-slate-500">
-        Upload images/videos, publish posts &amp; projects, or update your profile to unlock badges!
-      </p>
+    {#if earnedBadges.length === 0}
+      <div class="flex flex-col gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          {#each summary.badges.slice(0, 7) as badge (badge.badgeCode)}
+            <span
+              title="{badge.name} (Locked): {badge.description}"
+              class="inline-flex opacity-75 transition hover:scale-105 hover:opacity-100"
+            >
+              <BadgeIcon badgeCode={badge.badgeCode} tier={badge.tier} earned={false} size={30} />
+            </span>
+          {/each}
+        </div>
+        <p class="text-[11px] text-slate-500">
+          Upload images/videos, publish posts &amp; projects, or update your profile to unlock badges!
+        </p>
+      </div>
     {:else}
-      <div class="flex flex-wrap gap-1.5">
-        {#each summary.badges.filter((b) => b.earned).slice(0, 6) as badge (badge.badgeCode)}
+      <!-- Short Badge Icons Strip (Dashboard Right Rail) -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        {#each earnedBadges.slice(0, 8) as badge (badge.badgeCode)}
           {@const style = TIER_STYLES[badge.tier]}
           <span
-            title="{badge.name}: {badge.description}"
-            class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold {style.ring} {style.bg} {style.text}"
+            title="{badge.name} (+{badge.points} pts): {badge.description}"
+            class="inline-flex items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-0.5 text-[11px] font-bold shadow-2xs transition hover:scale-[1.03] {style.ring} {style.bg} {style.text}"
           >
-            <Icon name={resolveIcon(badge.iconName)} size={12} />
+            <BadgeIcon badgeCode={badge.badgeCode} tier={badge.tier} earned={true} size={24} />
             <span>{badge.name}</span>
           </span>
         {/each}
@@ -116,36 +114,53 @@
   </div>
 {:else}
   <div class="flex flex-col gap-5">
-    <!-- Level & Points Header -->
-    <div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#DDD6FE] bg-gradient-to-r from-[#FAF9FF] via-white to-[#FFF7ED] p-4">
-      <div class="flex items-center gap-3">
-        <span class="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] text-white shadow-sm">
-          <Icon name="award" size={24} />
-        </span>
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <strong class="text-lg font-extrabold text-[#1E1B4B]">
-              Level {summary.level} · {summary.levelTitle}
-            </strong>
-            <Badge tone="saffron">{summary.totalPoints} pts</Badge>
+    <!-- Level, Points & Unlocked Short Badge Icons Strip -->
+    <div class="flex flex-col gap-3 rounded-2xl border border-[#DDD6FE] bg-gradient-to-r from-[#FAF9FF] via-white to-[#FFF7ED] p-4">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <BadgeIcon badgeCode="profile_allstar" tier="platinum" earned={true} size={52} />
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <strong class="text-lg font-extrabold text-[#1E1B4B]">
+                Level {summary.level} · {summary.levelTitle}
+              </strong>
+              <Badge tone="saffron">{summary.totalPoints} pts</Badge>
+            </div>
+            <p class="mt-0.5 text-xs text-slate-600">
+              {summary.earnedCount} of {summary.totalBadges} badges unlocked across Images, Videos, Posts, Feeds, Projects &amp; Profile
+            </p>
           </div>
-          <p class="mt-0.5 text-xs text-slate-600">
-            {summary.earnedCount} of {summary.totalBadges} badges unlocked across Images, Videos, Posts, Feeds, Projects &amp; Profile
-          </p>
+        </div>
+
+        <div class="min-w-[180px]">
+          <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
+            <span>Level Progress</span>
+            <span>{summary.totalPoints} / {summary.nextLevelPoints} pts</span>
+          </div>
+          <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+            <div
+              class="h-full rounded-full bg-gradient-to-r from-[#6366F1] via-[#7C3AED] to-[#D45F00] transition-all duration-500"
+              style="width: {levelProgress}%;"
+            ></div>
+          </div>
         </div>
       </div>
 
-      <div class="min-w-[180px]">
-        <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
-          <span>Level Progress</span>
-          <span>{summary.totalPoints} / {summary.nextLevelPoints} pts</span>
-        </div>
-        <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-          <div
-            class="h-full rounded-full bg-gradient-to-r from-[#6366F1] via-[#7C3AED] to-[#D45F00] transition-all duration-500"
-            style="width: {levelProgress}%;"
-          ></div>
-        </div>
+      <!-- Compact Short Badge Icon Ribbon (all 14 emblems at a glance) -->
+      <div class="flex flex-wrap items-center gap-2 border-t border-purple-100/80 pt-3">
+        {#each (publicOnly ? earnedBadges : summary.badges) as badge (badge.badgeCode)}
+          <span
+            title="{badge.name} ({badge.earned ? 'Unlocked' : `${badge.currentValue}/${badge.criteriaThreshold}`}) — {badge.description}"
+            class="inline-flex rounded-xl transition hover:-translate-y-0.5 hover:scale-105"
+          >
+            <BadgeIcon
+              badgeCode={badge.badgeCode}
+              tier={badge.tier}
+              earned={badge.earned}
+              size={36}
+            />
+          </span>
+        {/each}
       </div>
     </div>
 
@@ -179,14 +194,13 @@
               : 'border-slate-200 bg-white opacity-85'}"
           >
             <div class="flex items-start justify-between gap-2.5">
-              <div class="flex items-start gap-2.5">
-                <span
-                  class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border {badge.earned
-                    ? `${style.ring} bg-white ${style.text}`
-                    : 'border-slate-200 bg-slate-100 text-slate-400'}"
-                >
-                  <Icon name={resolveIcon(badge.iconName)} size={19} />
-                </span>
+              <div class="flex items-start gap-3">
+                <BadgeIcon
+                  badgeCode={badge.badgeCode}
+                  tier={badge.tier}
+                  earned={badge.earned}
+                  size={48}
+                />
                 <div>
                   <strong class="block text-sm font-extrabold text-slate-900">
                     {badge.name}

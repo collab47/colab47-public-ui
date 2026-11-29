@@ -53,13 +53,9 @@ export const isPremiumMember = computed(
 
 /**
  * Google Ads visibility gate:
- * - Free membership (or unauthenticated guest) -> `true` (show Google Ads)
- * - Premium membership -> `false` (strictly ad-free)
+ * Ads remain enabled across all accounts for ecosystem sponsors & advertisers.
  */
-export const shouldShowAds = computed(
-  authState,
-  (state) => !(state.user?.membershipTier === 'premium' || state.user?.adsEnabled === false),
-);
+export const shouldShowAds = computed(authState, () => true);
 
 export function updateAuthUserMembership(membership: {
   tier: MembershipTier;

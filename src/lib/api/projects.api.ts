@@ -110,6 +110,83 @@ export interface ProjectEditorOptions {
   skills: ProjectOptionItem[];
 }
 
+export interface ProjectSponsorItem {
+  id: string;
+  name: string;
+  supportType: 'cash' | 'in_kind';
+}
+
+export interface ProjectTeamMemberEntry {
+  id: string;
+  name: string;
+  affiliation: string;
+  email?: string;
+}
+
+export interface ProjectCollaboratorRequirement {
+  id: string;
+  domains: string[];
+  skills: string[];
+}
+
+export interface ProjectSectionMediaItem {
+  id: string;
+  kind: 'image' | 'video';
+  url: string;
+  caption: string;
+  mimeType?: string;
+  fileSizeBytes?: number;
+}
+
+export interface ProjectDesignStandardItem {
+  id: string;
+  codeNumber: string;
+  codeName: string;
+}
+
+export interface ProjectBomRowItem {
+  id: string;
+  item: string;
+  specification: string;
+  quantity: string;
+}
+
+export interface ProjectSectionData {
+  solution?: string;
+  sponsors?: ProjectSponsorItem[];
+  teamMembers?: ProjectTeamMemberEntry[];
+  lookingForCollaborator?: boolean;
+  collaboratorRequirements?: ProjectCollaboratorRequirement[];
+  projectNeed?: {
+    media: ProjectSectionMediaItem[];
+    description: string;
+  };
+  preliminaryDesign?: {
+    media: ProjectSectionMediaItem[];
+    description: string;
+  };
+  detailedDesign?: {
+    media: ProjectSectionMediaItem[];
+    standards: ProjectDesignStandardItem[];
+    bom: ProjectBomRowItem[];
+    description: string;
+  };
+  manufacturing?: {
+    media: ProjectSectionMediaItem[];
+    description: string;
+  };
+  prototypeTesting?: {
+    media: ProjectSectionMediaItem[];
+    description: string;
+  };
+  additionalInfo?: {
+    publications: string[];
+    patents: string[];
+    awards: string[];
+    remarks: string;
+  };
+}
+
 export interface ApiProject {
   id: string;
   shortId: string;
@@ -145,6 +222,8 @@ export interface ApiProject {
   confidentialityWarningAcknowledged: boolean;
   isPinned: boolean;
   deliverableUrl: string | null;
+  sectionData?: ProjectSectionData;
+  portfolioGeneratedAt?: string | null;
   authorId: string;
   authorName: string;
   authorHandle: string;
@@ -207,6 +286,8 @@ export interface CreateProjectPayload {
   tags?: string[];
   milestones?: ProjectMilestoneInput[];
   media?: CreateProjectMediaPayload[];
+  sectionData?: ProjectSectionData;
+  markPortfolioGenerated?: boolean;
 }
 
 export interface UpdateProjectPayload {
@@ -242,6 +323,8 @@ export interface UpdateProjectPayload {
   isPinned?: boolean;
   deliverableUrl?: string | null;
   milestones?: ProjectMilestoneInput[];
+  sectionData?: ProjectSectionData;
+  markPortfolioGenerated?: boolean;
 }
 
 export interface InviteContributorPayload {
@@ -293,6 +376,13 @@ export const projectsApi = {
 
   getById(projectId: string): Promise<ApiProject> {
     return apiRequest<ApiProject>(`/projects/${projectId}`, { method: 'GET', auth: true });
+  },
+
+  getPortfolioByShortId(shortId: string, options?: { auth?: boolean }): Promise<ApiProject> {
+    return apiRequest<ApiProject>(`/projects/portfolio/${encodeURIComponent(shortId)}`, {
+      method: 'GET',
+      auth: options?.auth ?? false,
+    });
   },
 
   create(payload: CreateProjectPayload): Promise<ApiProject> {

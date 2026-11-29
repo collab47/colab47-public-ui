@@ -6,7 +6,7 @@ const runtimeEnv =
 const API_BASE = (runtimeEnv.E2E_API_BASE_URL || 'http://localhost:4000/api/v1').replace(/\/+$/, '');
 
 test.describe('Collab47 Backend REST API E2E — Auth, Pay-Per-Project (₹89), Multi-Persona & Activity Badges', () => {
-  test('Full backend lifecycle: register (no role/plan) -> multi-role profile -> 2 free projects -> 3rd project HTTP 402 -> ₹89 payment -> 3rd project 201 -> badges', async ({
+  test('Full backend lifecycle: register (no role/plan) -> multi-role profile -> 1 free project -> 2nd project HTTP 402 -> ₹89 payment -> 2nd project 201 -> badges', async ({
     request,
   }) => {
     // 1. Health check
@@ -95,7 +95,7 @@ test.describe('Collab47 Backend REST API E2E — Auth, Pay-Per-Project (₹89), 
     expect(roleCodes).toEqual(expect.arrayContaining(['researcher', 'student', 'startup']));
     expect(updatedProfile.roles.find((r) => r.roleCode === 'researcher')?.isPrimary).toBe(true);
 
-    // 4. Check DB-configured project posting quota (2 free projects, ₹89 from 3rd onwards)
+    // 4. Check DB-configured project posting quota (1 free project, ₹89 from 2nd onwards)
     const initialQuotaRes = await request.get(`${API_BASE}/projects/posting-quota`, {
       headers: authHeaders,
     });
@@ -110,9 +110,9 @@ test.describe('Collab47 Backend REST API E2E — Auth, Pay-Per-Project (₹89), 
       requiresPaymentForNextProject: boolean;
       canCreateProjectNow: boolean;
     };
-    expect(initialQuota.freeProjectLimit).toBe(2);
+    expect(initialQuota.freeProjectLimit).toBe(1);
     expect(initialQuota.authoredProjectsCount).toBe(0);
-    expect(initialQuota.freeProjectsRemaining).toBe(2);
+    expect(initialQuota.freeProjectsRemaining).toBe(1);
     expect(initialQuota.pricePerProjectPaise).toBe(8900);
     expect(initialQuota.pricePerProjectInr).toBe(89);
     expect(initialQuota.requiresPaymentForNextProject).toBe(false);
@@ -155,14 +155,14 @@ test.describe('Collab47 Backend REST API E2E — Auth, Pay-Per-Project (₹89), 
     const createdDraft = (await draftRes.json()) as { id: string; isDraft: boolean };
     expect(createdDraft.isDraft).toBe(true);
 
-    // Quota should still show 0 published projects used (2 free remaining)
+    // Quota should still show 0 published projects used (1 free remaining)
     const afterDraftQuotaRes = await request.get(`${API_BASE}/projects/posting-quota`, {
       headers: authHeaders,
     });
     expect(afterDraftQuotaRes.status()).toBe(200);
     const afterDraftQuota = (await afterDraftQuotaRes.json()) as typeof initialQuota;
     expect(afterDraftQuota.authoredProjectsCount).toBe(0);
-    expect(afterDraftQuota.freeProjectsRemaining).toBe(2);
+    expect(afterDraftQuota.freeProjectsRemaining).toBe(1);
 
     // Upload media to draft & publish it on Step 6 -> becomes Free Project #1
     const draftMediaRes = await request.post(`${API_BASE}/projects/${createdDraft.id}/media`, {
@@ -199,14 +199,7 @@ test.describe('Collab47 Backend REST API E2E — Auth, Pay-Per-Project (₹89), 
     const publishedP1 = (await p1Res.json()) as { isDraft: boolean };
     expect(publishedP1.isDraft).toBe(false);
 
-    // Post Free Project #2 -> 201
-    const p2Res = await request.post(`${API_BASE}/projects`, {
-      headers: authHeaders,
-      data: makeProjectPayload(2),
-    });
-    expect(p2Res.status(), '2nd project must succeed for free').toBe(201);
-
-    // Quota now requires payment
+    // Quota now requires payment after 1st free project
     const exhaustedQuotaRes = await request.get(`${API_BASE}/projects/posting-quota`, {
       headers: authHeaders,
     });
@@ -216,13 +209,13 @@ test.describe('Collab47 Backend REST API E2E — Auth, Pay-Per-Project (₹89), 
     expect(exhaustedQuota.requiresPaymentForNextProject).toBe(true);
     expect(exhaustedQuota.canCreateProjectNow).toBe(false);
 
-    // Attempt Project #3 without paying -> HTTP 402 PROJECT_PAYMENT_REQUIRED
-    const p3BlockedRes = await request.post(`${API_BASE}/projects`, {
+    // Attempt Project #2 without paying -> HTTP 402 PROJECT_PAYMENT_REQUIRED
+    const p2BlockedRes = await request.post(`${API_BASE}/projects`, {
       headers: authHeaders,
-      data: makeProjectPayload(3),
+      data: makeProjectPayload(2),
     });
-    expect(p3BlockedRes.status(), '3rd unpaid project must be blocked with HTTP 402').toBe(402);
-    const blockedBody = (await p3BlockedRes.json()) as {
+    expect(p2BlockedRes.status(), '2nd unpaid project must be blocked with HTTP 402').toBe(402);
+    const blockedBody = (await p2BlockedRes.json()) as {
       errorCode: string;
       message: string;
     };
@@ -271,15 +264,15 @@ test.describe('Collab47 Backend REST API E2E — Auth, Pay-Per-Project (₹89), 
       expect(verified.quota.availablePaidSlots).toBe(1);
       expect(verified.quota.canCreateProjectNow).toBe(true);
 
-      // Post Project #3 -> succeeds (201) and atomically consumes paid credit
-      const p3SuccessRes = await request.post(`${API_BASE}/projects`, {
+      // Post Project #2 -> succeeds (201) and atomically consumes paid credit
+      const p2SuccessRes = await request.post(`${API_BASE}/projects`, {
         headers: authHeaders,
-        data: makeProjectPayload(3),
+        data: makeProjectPayload(2),
       });
-      expect(p3SuccessRes.status(), '3rd project should succeed after ₹89 payment').toBe(201);
-      const p3 = (await p3SuccessRes.json()) as { id: string; title: string };
+      expect(p2SuccessRes.status(), '2nd project should succeed after ₹89 payment').toBe(201);
+      const p3 = (await p2SuccessRes.json()) as { id: string; title: string };
 
-      // Check GET /membership/billing -> slot consumed & receipt linked to Project #3
+      // Check GET /membership/billing -> slot consumed & receipt linked to Project #2
       const billingRes = await request.get(`${API_BASE}/membership/billing`, {
         headers: authHeaders,
       });
@@ -296,7 +289,7 @@ test.describe('Collab47 Backend REST API E2E — Auth, Pay-Per-Project (₹89), 
         }>;
       };
       expect(billing.quota.availablePaidSlots).toBe(0);
-      expect(billing.quota.authoredProjectsCount).toBe(3);
+      expect(billing.quota.authoredProjectsCount).toBe(2);
       const matchedTx = billing.recentPayments.find((t) => t.receiptNumber === order.receiptNumber);
       expect(matchedTx).toBeTruthy();
       expect(matchedTx?.status).toBe('captured');
@@ -304,12 +297,12 @@ test.describe('Collab47 Backend REST API E2E — Auth, Pay-Per-Project (₹89), 
       expect(matchedTx?.projectTitle).toBe(p3.title);
       expect(matchedTx?.amountInr).toBe(89);
 
-      // Attempting Project #4 without paying must return HTTP 402 again
-      const p4BlockedRes = await request.post(`${API_BASE}/projects`, {
+      // Attempting Project #3 without paying must return HTTP 402 again
+      const p3BlockedRes = await request.post(`${API_BASE}/projects`, {
         headers: authHeaders,
-        data: makeProjectPayload(4),
+        data: makeProjectPayload(3),
       });
-      expect(p4BlockedRes.status(), '4th unpaid project must require payment again').toBe(402);
+      expect(p3BlockedRes.status(), '3rd unpaid project must require payment again').toBe(402);
     }
 
     // 5. Activity Badges — publish a post, like it, and verify badges across images, videos, posts, projects & profile

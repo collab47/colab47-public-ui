@@ -422,7 +422,7 @@
                 label={$t.forms.cardholderName}
                 icon="user"
                 bind:value={cardHolderName}
-                placeholder="Ananya Sharma"
+                placeholder="Cardholder full name"
                 required
                 error={methodErrors.cardHolderName}
               />

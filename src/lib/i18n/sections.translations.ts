@@ -122,7 +122,7 @@ export const SECTION_TRANSLATIONS: Record<Locale, LocaleSectionPatch> = {
       tabEducation: 'Education',
       tabExperience: 'Experience',
       tabExpertise: 'Expertise & Skills',
-      tabAbout: 'About & Social',
+      tabAbout: 'Additional Info',
       saveChanges: 'Save Changes',
     },
     portfolio: {

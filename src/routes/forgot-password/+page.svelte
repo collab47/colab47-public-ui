@@ -108,7 +108,7 @@
         type="email"
         icon="mail"
         bind:value={email}
-        placeholder="ananya.sharma@iitb.ac.in"
+        placeholder="name@example.com"
         autocomplete="email"
         required
         error={touched ? fieldError : undefined}

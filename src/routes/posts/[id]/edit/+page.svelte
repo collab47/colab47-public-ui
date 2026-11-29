@@ -279,7 +279,7 @@
           id="edit-post-location"
           label={$t.forms.location}
           bind:value={locationLabel}
-          placeholder="e.g. IIT Bombay Robotics Lab"
+          placeholder="e.g. Mechanical Design & Prototyping Lab"
         />
       </div>
 

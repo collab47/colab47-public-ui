@@ -35,18 +35,18 @@
     {
       id: 'hero-slide-2',
       badge: '5-Step Living Workbench',
-      titlePrimary: 'Build & Document',
+      titlePrimary: 'Build & Share',
       titleSecondary: 'Real Deliverables.',
       subtitle: 'Proof of work over resume claims — from campus idea to verified impact.',
       description:
-        'Document prototypes, codebases, hardware builds, BOMs, test results, and research papers inside a structured 5-step Project Workspace.',
+        'Share your creativity, designs, hardware builds, BOMs, and test results inside a structured 5-step Project Workspace.',
       stats: [
         { value: '5 Steps', label: 'Project Flow' },
-        { value: 'BOM & Code', label: 'Deliverables' },
+        { value: 'CAD & BOM', label: 'Deliverables' },
         { value: 'Verified', label: 'Contributor Badges' },
       ],
       ctaPrompt:
-        'Turn every prototype, experiment, and research paper into an attested public innovation portfolio.',
+        'Turn every prototype, experiment, and design into an attested public innovation portfolio.',
     },
     {
       id: 'hero-slide-3',
@@ -332,7 +332,7 @@
     </div>
   </section>
 
-  <!-- Section 3: Public Roles Section ("Who Is It For?" — Synced with Signup Public Roles) -->
+  <!-- Section 3: Ecosystem Community ("Who Is It For?") -->
   <section id="who" class="relative border-b border-white/10 bg-[#070312] py-18">
     <div class="c47-container">
       <div class="mb-10 flex flex-wrap items-end justify-between gap-4">
@@ -340,7 +340,7 @@
           <span
             class="inline-flex items-center rounded-full border border-fuchsia-400/30 bg-fuchsia-500/10 px-3.5 py-1 text-xs font-semibold tracking-wide text-fuchsia-200"
           >
-            {$t.home.whoBadge} · {$t.auth.joiningAsHint}
+            {$t.home.whoBadge}
           </span>
           <h2 class="text-2xl font-bold tracking-tight text-white sm:text-3xl">
             {$t.home.whoTitle}
@@ -350,15 +350,14 @@
           </p>
         </div>
         <span class="text-xs font-semibold text-purple-200/80">
-          Built for India's R&amp;D ecosystem · Post 2 projects free
+          Welcome to India's own Innovation Platform · Post 2 projects free
         </span>
       </div>
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {#each publicRoleCards as role (role.roleCode)}
-          <a
-            href="/signup"
-            class="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#100726]/85 p-5 no-underline transition duration-300 hover:border-fuchsia-400/50 hover:bg-[#170B36] hover:shadow-[0_14px_40px_rgba(147,51,234,0.24)] hover:no-underline"
+          <article
+            class="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#100726]/85 p-5 transition duration-300 hover:border-fuchsia-400/50 hover:bg-[#170B36] hover:shadow-[0_14px_40px_rgba(147,51,234,0.24)]"
           >
             <div
               class="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-violet-500/0 via-purple-400/70 to-fuchsia-400/0 opacity-0 transition group-hover:opacity-100"
@@ -371,14 +370,11 @@
                 >
                   <Icon name={role.icon} size={20} />
                 </span>
-                <span class="text-[11px] font-bold tracking-wider uppercase {role.tagClass}">
-                  {role.badge}
-                </span>
               </div>
               <h3 class="text-base font-bold text-white">{role.name}</h3>
               <p class="text-sm leading-relaxed text-purple-100/75">{role.description}</p>
             </div>
-          </a>
+          </article>
         {/each}
       </div>
     </div>

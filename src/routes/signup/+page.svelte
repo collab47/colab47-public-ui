@@ -193,7 +193,7 @@
         message:
           joinedTitles.length > 0
             ? `Welcome ${response.user.name}! You were automatically added as a contributor to ${joinedTitles.join(', ')}.`
-            : `Welcome ${response.user.name}! Your account is ready — you can post your first 2 projects for free.`,
+            : `Welcome ${response.user.name}! Your account is ready — you can post your first project for free.`,
       });
 
       const targetPath =
@@ -270,7 +270,7 @@
       label={$t.auth.fullNameLabel}
       icon="user"
       bind:value={name}
-      placeholder="Ananya Sharma"
+      placeholder="Your full name"
       autocomplete="name"
       required
       maxlength={100}

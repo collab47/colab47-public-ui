@@ -4,6 +4,7 @@ export { default as AuthShell } from './AuthShell.svelte';
 export { default as Avatar } from './Avatar.svelte';
 export { default as Badge } from './Badge.svelte';
 export type { BadgeTone } from './Badge.svelte';
+export { default as BadgeIcon } from './BadgeIcon.svelte';
 export { default as BadgesShowcase } from './BadgesShowcase.svelte';
 export { default as Button } from './Button.svelte';
 export type { ButtonSize, ButtonVariant } from './Button.svelte';

@@ -39,6 +39,7 @@ export interface DashboardProject {
   brief: string;
   sector: string;
   status: ProjectStatus;
+  isDraft?: boolean;
   authorId?: string;
   authorName: string;
   authorHandle: string;
@@ -223,6 +224,7 @@ function mapApiProjectToDashboard(project: ApiProject): DashboardProject {
     brief: project.brief,
     sector: project.sector,
     status: project.status,
+    isDraft: Boolean(project.isDraft),
     authorId: project.authorId,
     authorName: project.authorName,
     authorHandle: project.authorHandle,

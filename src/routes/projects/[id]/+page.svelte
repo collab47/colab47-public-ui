@@ -176,7 +176,14 @@
     </div>
 
     {#if project}
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <a
+          href={`/portfolio/${project.shortId}`}
+          class="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-2 text-xs font-bold text-[#5B3DF5] no-underline transition hover:bg-[#EDE9FE] hover:no-underline"
+        >
+          <Icon name="external-link" size={13} />
+          <span>Public Portfolio</span>
+        </a>
         <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600">
           <Icon name="eye" size={13} />
           <span>{isAuthor ? 'Project Details' : 'Read-Only View'}</span>

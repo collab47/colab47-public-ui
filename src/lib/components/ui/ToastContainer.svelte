@@ -26,12 +26,12 @@
 
 {#if $toasts.length > 0}
   <div
-    class="fixed right-5 bottom-5 z-50 flex w-[calc(100vw-2.5rem)] max-w-sm flex-col gap-2.5"
+    class="pointer-events-none fixed top-20 right-5 z-50 flex w-[calc(100vw-2.5rem)] max-w-sm flex-col gap-2.5"
     aria-live="polite"
   >
     {#each $toasts as toast (toast.id)}
       <div
-        class="flex items-start justify-between gap-3 rounded-xl border border-slate-200 border-l-4 bg-white px-4 py-3 text-sm shadow-lg {toneBorder[toast.tone]}"
+        class="pointer-events-auto flex items-start justify-between gap-3 rounded-xl border border-slate-200 border-l-4 bg-white px-4 py-3 text-sm shadow-lg {toneBorder[toast.tone]}"
         role="status"
       >
         <span class="mt-0.5 inline-flex shrink-0 {toneIconColor[toast.tone]}">
