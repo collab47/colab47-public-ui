@@ -21,7 +21,9 @@
   aria-label="Collab47 Home"
 >
   <img
-    src={tone === 'light' ? '/images/logo/logo-light.svg' : '/images/logo/logo.svg'}
+    src={tone === 'light'
+      ? '/images/logo/collab47-mark-light.png'
+      : '/images/logo/collab47-mark.png'}
     alt="Collab47 logo"
     class="block shrink-0 object-contain {sizeStyles[size].iconClass}"
   />

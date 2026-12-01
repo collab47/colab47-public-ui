@@ -40,6 +40,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['client/**/*.{js,css,ico,png,svg,webp,woff,woff2}'],
+        navigateFallback: null,
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
@@ -48,10 +49,9 @@ export default defineConfig({
         includeVersionFile: true,
       },
       devOptions: {
-        enabled: true,
+        enabled: false,
         suppressWarnings: true,
         type: 'module',
-        navigateFallback: '/',
       },
     }),
   ],

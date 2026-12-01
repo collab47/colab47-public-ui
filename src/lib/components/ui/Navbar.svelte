@@ -22,10 +22,13 @@
   import Wordmark from './Wordmark.svelte';
 
   let mobileOpen = $state(false);
-  const isLandingPage = $derived($page.url.pathname === '/');
-  const showSidebarToggle = $derived(
-    $isAuthenticated && isPrivateSidebarRoute($page.url.pathname),
+  const isLandingPage = $derived(
+    $page.url.pathname === '/' ||
+      $page.url.pathname === '/careers' ||
+      $page.url.pathname === '/events',
   );
+  const isPrivatePage = $derived(isPrivateSidebarRoute($page.url.pathname));
+  const showSidebarToggle = $derived($isAuthenticated && isPrivatePage);
   const userDashboardHref = $derived(
     $currentUser ? getDashboardPath($currentUser.accountType) : '/dashboard',
   );
@@ -78,22 +81,28 @@
       >
         {$t.nav.about}
       </a>
-      <a
-        href="/#who"
-        class="text-sm font-medium no-underline transition hover:no-underline {isLandingPage
-          ? 'text-purple-100/80 hover:text-white'
-          : 'font-semibold text-logo-saffron hover:text-logo-green'}"
-      >
-        {$t.nav.career}
-      </a>
-      <a
-        href="/#how-it-works"
-        class="text-sm font-medium no-underline transition hover:no-underline {isLandingPage
-          ? 'text-purple-100/80 hover:text-white'
-          : 'font-semibold text-logo-saffron hover:text-logo-green'}"
-      >
-        {$t.nav.events}
-      </a>
+      {#if !isPrivatePage}
+        <a
+          href="/careers"
+          class="text-sm font-medium no-underline transition hover:no-underline {isLandingPage
+            ? $page.url.pathname === '/careers'
+              ? 'font-semibold text-white'
+              : 'text-purple-100/80 hover:text-white'
+            : 'font-semibold text-logo-saffron hover:text-logo-green'}"
+        >
+          {$t.nav.career}
+        </a>
+        <a
+          href="/events"
+          class="text-sm font-medium no-underline transition hover:no-underline {isLandingPage
+            ? $page.url.pathname === '/events'
+              ? 'font-semibold text-white'
+              : 'text-purple-100/80 hover:text-white'
+            : 'font-semibold text-logo-saffron hover:text-logo-green'}"
+        >
+          {$t.nav.events}
+        </a>
+      {/if}
     </nav>
 
     <div class="hidden items-center gap-3 md:flex">
@@ -190,20 +199,22 @@
       >
         {$t.nav.about}
       </a>
-      <a
-        href="/#who"
-        class="font-semibold {isLandingPage ? 'text-purple-100' : 'text-logo-saffron'}"
-        onclick={() => (mobileOpen = false)}
-      >
-        {$t.nav.career}
-      </a>
-      <a
-        href="/#how-it-works"
-        class="font-semibold {isLandingPage ? 'text-purple-100' : 'text-logo-saffron'}"
-        onclick={() => (mobileOpen = false)}
-      >
-        {$t.nav.events}
-      </a>
+      {#if !isPrivatePage}
+        <a
+          href="/careers"
+          class="font-semibold {isLandingPage ? 'text-purple-100' : 'text-logo-saffron'}"
+          onclick={() => (mobileOpen = false)}
+        >
+          {$t.nav.career}
+        </a>
+        <a
+          href="/events"
+          class="font-semibold {isLandingPage ? 'text-purple-100' : 'text-logo-saffron'}"
+          onclick={() => (mobileOpen = false)}
+        >
+          {$t.nav.events}
+        </a>
+      {/if}
       {#if $isAuthenticated && $currentUser}
         {#if isLandingPage}
           <Button

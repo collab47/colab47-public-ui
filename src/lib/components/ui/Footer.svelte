@@ -60,6 +60,22 @@
         {$t.footer.howItWorks}
       </a>
       <a
+        href="/careers"
+        class="text-sm {isDark
+          ? 'text-purple-100/75 hover:text-white'
+          : 'text-logo-green/85 hover:text-logo-saffron'}"
+      >
+        {$t.nav.career}
+      </a>
+      <a
+        href="/events"
+        class="text-sm {isDark
+          ? 'text-purple-100/75 hover:text-white'
+          : 'text-logo-green/85 hover:text-logo-saffron'}"
+      >
+        {$t.nav.events}
+      </a>
+      <a
         href="/#who"
         class="text-sm {isDark
           ? 'text-purple-100/75 hover:text-white'

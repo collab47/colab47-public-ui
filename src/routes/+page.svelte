@@ -34,15 +34,15 @@
     },
     {
       id: 'hero-slide-2',
-      badge: '5-Step Living Workbench',
+      badge: $t.home.heroBadge,
       titlePrimary: 'Build & Share',
       titleSecondary: 'Real Deliverables.',
       subtitle: 'Proof of work over resume claims — from campus idea to verified impact.',
       description:
-        'Share your creativity, designs, hardware builds, BOMs, and test results inside a structured 5-step Project Workspace.',
+        'Share your creativity, designs, prototypes, hardware builds, and test results inside a structured Project Workspace.',
       stats: [
-        { value: '5 Steps', label: 'Project Flow' },
-        { value: 'CAD & BOM', label: 'Deliverables' },
+        { value: '7 Steps', label: 'Project Flow' },
+        { value: 'Design & Prototype', label: 'Deliverables' },
         { value: 'Verified', label: 'Contributor Badges' },
       ],
       ctaPrompt:
@@ -50,7 +50,7 @@
     },
     {
       id: 'hero-slide-3',
-      badge: "India's R&D & Innovation Network",
+      badge: $t.home.heroBadge,
       titlePrimary: 'Collaborate Across',
       titleSecondary: 'Academia & Industry.',
       subtitle: 'Bridge students, researchers, startups, mentors, and national missions.',
@@ -169,7 +169,7 @@
       roleCode: 'faculty',
       name: 'Faculty',
       badge: 'Role 04',
-      description: 'Professor, academic faculty & principal investigator attesting work.',
+      description: 'Experienced academic faculty attesting innovation.',
       icon: 'landmark',
       iconClass: 'bg-violet-500/15 text-violet-300 border-violet-400/25',
       tagClass: 'text-violet-300',
@@ -178,7 +178,7 @@
       roleCode: 'industry',
       name: 'Industry',
       badge: 'Role 05',
-      description: 'Industry R&D partner, engineer & technical recruiter solving challenges.',
+      description: 'Industry showcasing practical challenges and innovation implementation.',
       icon: 'briefcase',
       iconClass: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-400/25',
       tagClass: 'text-fuchsia-300',
@@ -350,7 +350,7 @@
           </p>
         </div>
         <span class="text-xs font-semibold text-purple-200/80">
-          Welcome to India's own Innovation Platform · Post 2 projects free
+          Welcome to India's own Innovation Platform · Post your first project free
         </span>
       </div>
 

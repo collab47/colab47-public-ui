@@ -262,7 +262,7 @@
                     ></span>
                     <span class="relative inline-flex h-2 w-2 rounded-full bg-fuchsia-300"></span>
                   </span>
-                  <span>{slide.badge}</span>
+                  <span>{slide.badge || "Welcome to India's own Innovation Platform"}</span>
                 </span>
 
                 <svelte:element

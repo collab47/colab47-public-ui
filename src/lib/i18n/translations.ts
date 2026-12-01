@@ -238,7 +238,7 @@ export interface TranslationSchema {
 const EN: TranslationSchema = {
   nav: {
     about: 'About Us',
-    career: 'Career',
+    career: 'Careers',
     events: 'Events',
     dashboard: 'Dashboard',
     myProfile: 'My Profile',
@@ -278,8 +278,8 @@ const EN: TranslationSchema = {
     highlights: [
       {
         tag: 'Project Workspace',
-        title: '5-Step Living Workbench',
-        subtitle: 'Share your creativity, designs, CAD, BOMs, validation tests, and hardware builds.',
+        title: '7-Step Living Workbench',
+        subtitle: 'Share your creativity, designs, prototypes, validation tests, and hardware builds.',
       },
       {
         tag: 'STEM Taxonomy',
@@ -297,9 +297,9 @@ const EN: TranslationSchema = {
         subtitle: 'Bridge campus prototypes with startups, R&D labs, and national missions.',
       },
       {
-        tag: 'Mentorship',
-        title: 'Faculty & Domain Advisors',
-        subtitle: 'Get structured technical reviews and guidance from experienced practitioners.',
+        tag: 'Industry & Faculty',
+        title: 'Industry & Faculty Advice',
+        subtitle: 'Get structured technical reviews and advice from experienced industry and academic faculty.',
       },
     ],
     whoBadge: 'Who Is It For?',
@@ -611,7 +611,7 @@ export const TRANSLATIONS: Record<Locale, TranslationSchema> = {
       builtFor: 'प्रमाणित कार्य के लिए निर्मित · विकसित भारत 2047',
     },
     home: {
-      heroBadge: 'प्रतिभा × विचार × अवसर × प्रभाव',
+      heroBadge: 'भारत के अपने नवाचार मंच में आपका स्वागत है',
       heroTitlePrimary: 'आपका नवाचार।',
       heroTitleSecondary: 'आपकी पहचान।',
       heroSubtitle: 'विकसित भारत 2047 की दिशा में नवाचार को गति देने के लिए छात्रों, शिक्षा जगत और उद्योग को जोड़ना।',
@@ -622,11 +622,11 @@ export const TRANSLATIONS: Record<Locale, TranslationSchema> = {
       highlightsTitle: 'अपने कार्य को प्रमाणित करने के लिए सब कुछ एक स्थान पर',
       highlightsSubtitle: 'तीरों का उपयोग करके वर्कबेंच, STEM वर्गीकरण और सत्यापन सुविधाएँ देखें।',
       highlights: [
-        { tag: 'प्रोजेक्ट वर्कस्पेस', title: '5-चरणीय लाइव वर्कबेंच', subtitle: 'अवधारणा, CAD/कोड, BOM, परीक्षण और अंतिम प्रोटोटाइप दस्तावेज़ करें।' },
+        { tag: 'प्रोजेक्ट वर्कस्पेस', title: '7-चरणीय लाइव वर्कबेंच', subtitle: 'अपनी रचनात्मकता, डिज़ाइन, प्रोटोटाइप, परीक्षण और हार्डवेयर बिल्ड साझा करें।' },
         { tag: 'STEM वर्गीकरण', title: '25 व्यापक क्षेत्र · 86 विषय', subtitle: 'हर इंजीनियरिंग और विज्ञान क्षेत्र में प्रतिभा और समस्याओं को जोड़ें।' },
         { tag: 'सत्यापित पहचान', title: 'प्रमाणित कार्य (Proof of Work)', subtitle: 'केवल रिज़्यूमे नहीं, वास्तविक डिलिवरेबल्स से सत्यापित बैज अर्जित करें।' },
         { tag: 'वास्तविक चुनौतियाँ', title: 'उद्योग एवं लैब सहयोग', subtitle: 'कैंपस प्रोटोटाइप को स्टार्टअप्स, R&D लैब्स और राष्ट्रीय मिशनों से जोड़ें।' },
-        { tag: 'मेंटरशिप', title: 'फैकल्टी और डोमेन सलाहकार', subtitle: 'अनुभवी विशेषज्ञों से संरचित तकनीकी समीक्षा और मार्गदर्शन प्राप्त करें।' },
+        { tag: 'उद्योग एवं फैकल्टी', title: 'उद्योग एवं फैकल्टी सलाह', subtitle: 'अनुभवी उद्योग और शैक्षणिक फैकल्टी से संरचित तकनीकी समीक्षा और सलाह प्राप्त करें।' },
       ],
       whoBadge: 'यह किसके लिए है?',
       whoTitle: 'भारत के नवाचार इकोसिस्टम के हर निर्माता के लिए निर्मित',
@@ -845,7 +845,7 @@ export const TRANSLATIONS: Record<Locale, TranslationSchema> = {
       builtFor: 'प्रमाणित कामासाठी निर्मित · विकसित भारत 2047',
     },
     home: {
-      heroBadge: 'प्रतिभा × कल्पना × संधी × प्रभाव',
+      heroBadge: 'भारताच्या स्वतःच्या नवोन्मेष मंचावर आपले स्वागत आहे',
       heroTitlePrimary: 'तुमचा नवोपक्रम.',
       heroTitleSecondary: 'तुमची ओळख.',
       heroSubtitle: 'विकसित भारत 2047 च्या दिशेने नवोपक्रमाला गती देण्यासाठी विद्यार्थी, शैक्षणिक जगत आणि उद्योग यांना जोडणे.',
@@ -998,7 +998,7 @@ export const TRANSLATIONS: Record<Locale, TranslationSchema> = {
       builtFor: 'நிரூபிக்கப்பட்ட பணிக்காக · விக்சித் பாரத் 2047',
     },
     home: {
-      heroBadge: 'திறமை × யோசனைகள் × வாய்ப்புகள் × தாக்கம்',
+      heroBadge: 'இந்தியாவின் சொந்த புத்தாக்கத் தளத்திற்கு வரவேற்கிறோம்',
       heroTitlePrimary: 'உங்கள் புதுமை.',
       heroTitleSecondary: 'உங்கள் அடையாளம்.',
       heroSubtitle: 'விக்சித் பாரத் 2047 நோக்கி புதுமையை இயக்க மாணவர்கள், கல்வி மற்றும் தொழில்துறையை இணைத்தல்.',
@@ -1133,7 +1133,7 @@ export const TRANSLATIONS: Record<Locale, TranslationSchema> = {
       builtFor: 'నిరూపితమైన పని కోసం · వికసిత్ భారత్ 2047',
     },
     home: {
-      heroBadge: 'ప్రతిభ × ఆలోచనలు × అవకాశాలు × ప్రభావం',
+      heroBadge: 'భారతదేశపు సొంత ఇన్నోవేషన్ ప్లాట్‌ఫారమ్‌కు స్వాగతం',
       heroTitlePrimary: 'మీ ఆవిష్కరణ.',
       heroTitleSecondary: 'మీ గుర్తింపు.',
       heroSubtitle: 'వికసిత్ భారత్ 2047 దిశగా ఆవిష్కరణలను వేగవంతం చేయడానికి విద్యార్థులు, విద్యాసంస్థలు మరియు పరిశ్రమలను అనుసంధానించడం.',
@@ -1265,7 +1265,7 @@ export const TRANSLATIONS: Record<Locale, TranslationSchema> = {
       builtFor: 'ಪ್ರಮಾಣಿತ ಕಾರ್ಯಕ್ಕಾಗಿ · ವಿಕಸಿತ ಭಾರತ 2047',
     },
     home: {
-      heroBadge: 'ಪ್ರತಿಭೆ × ಆಲೋಚನೆಗಳು × ಅವಕಾಶಗಳು × ಪ್ರಭಾವ',
+      heroBadge: 'ಭಾರತದ ಸ್ವಂತ ನಾವೀನ್ಯತೆ ವೇದಿಕೆಗೆ ಸ್ವಾಗತ',
       heroTitlePrimary: 'ನಿಮ್ಮ ನಾವೀನ್ಯತೆ.',
       heroTitleSecondary: 'ನಿಮ್ಮ ಗುರುತು.',
       heroSubtitle: 'ವಿಕಸಿತ ಭಾರತ 2047 ಕಡೆಗೆ ನಾವೀನ್ಯತೆಯನ್ನು ಮುನ್ನಡೆಸಲು ವಿದ್ಯಾರ್ಥಿಗಳು, ಶಿಕ್ಷಣ ಮತ್ತು ಉದ್ಯಮವನ್ನು ಜೋಡಿಸುವುದು.',
@@ -1366,7 +1366,7 @@ export const TRANSLATIONS: Record<Locale, TranslationSchema> = {
       builtFor: 'প্রমাণিত কাজের জন্য · বিকশিত ভারত ২০৪৭',
     },
     home: {
-      heroBadge: 'প্রতিভা × ভাবনা × সুযোগ × প্রভাব',
+      heroBadge: 'ভারতের নিজস্ব উদ্ভাবন প্ল্যাটফর্মে স্বাগতম',
       heroTitlePrimary: 'আপনার উদ্ভাবন।',
       heroTitleSecondary: 'আপনার পরিচয়।',
       heroSubtitle: 'বিকশিত ভারত ২০৪৭-এর পথে উদ্ভাবনকে এগিয়ে নিতে শিক্ষার্থী, শিক্ষাজগৎ ও শিল্পকে সংযুক্ত করা।',
@@ -1467,7 +1467,7 @@ export const TRANSLATIONS: Record<Locale, TranslationSchema> = {
       builtFor: 'પ્રમાણિત કાર્ય માટે · વિકસિત ભારત 2047',
     },
     home: {
-      heroBadge: 'પ્રતિભા × વિચાર × તકો × પ્રભાવ',
+      heroBadge: 'ભારતના પોતાના ઇનોવેશન પ્લેટફોર્મ પર આપનું સ્વાગત છે',
       heroTitlePrimary: 'તમારી નવીનતા.',
       heroTitleSecondary: 'તમારી ઓળખ.',
       heroSubtitle: 'વિકસિત ભારત 2047 ની દિશામાં નવીનતા લાવવા વિદ્યાર્થીઓ, શિક્ષણ અને ઉદ્યોગને જોડતું મંચ.',
