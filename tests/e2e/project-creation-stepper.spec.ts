@@ -20,7 +20,7 @@ async function loginAsMockStudent(page: Page): Promise<void> {
 }
 
 test.describe('Collab47 7-Step Project Creation Stepper (Steps 1–7) & Public Portfolio', () => {
-  test('1. Enforces Step 1 mandatory validation, declaration lock gate, and dashboard violet theme', async ({
+  test('1. Allows free navigation across all 7 steps and validates all mandatory steps on Step 7', async ({
     page,
   }) => {
     await installMockCollab47Api(page);
@@ -43,26 +43,33 @@ test.describe('Collab47 7-Step Project Creation Stepper (Steps 1–7) & Public P
       .evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(firstBadgeBg).toBe('rgb(91, 61, 245)');
 
-    // Clicking Step 2 while Step 1 is unsaved/unchecked should stay blocked on Step 1
+    // Users can freely navigate to Steps 2–7 without filling Step 1 first
     await page.getByRole('button', { name: /Step 2\s+Team/i }).click();
+    await expect(page.getByRole('heading', { name: 'Step 2: Project Team' })).toBeVisible();
+
+    await page.getByRole('button', { name: /Step 5\s+Prototype/i }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Step 5: Prototype Assembly & Testing' }),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: /Step 7\s+Portfolio/i }).click();
+    await expect(page.getByRole('heading', { name: 'Step 7: Portfolio' })).toBeVisible();
+    await expect(page.getByText('0 / 6 steps ready')).toBeVisible();
+
+    // Clicking Generate Portfolio on Step 7 validates ALL mandatory steps (Steps 1–6)
+    await page.getByRole('button', { name: /Generate Portfolio/i }).click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText(/Step 1/i);
+    await expect(alert).toContainText(/Step 2/i);
+    await expect(alert).toContainText(/Step 3/i);
+    await expect(alert).toContainText(/Step 4/i);
+    await expect(alert).toContainText(/Step 5/i);
+    await expect(alert).toContainText(/Step 6/i);
+
+    // Quick-jump button in validation alert navigates directly to Step 1
+    await page.getByRole('button', { name: 'Go to Step 1', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Step 1: Project Identity' })).toBeVisible();
-    await expect(page.getByRole('alert')).toContainText(/Project Title is mandatory/i);
-
-    // Clicking Save with empty mandatory fields shows validation error
-    await page.getByRole('button', { name: /^Save$/ }).click();
-    await expect(page.getByRole('alert')).toContainText(/Project Title is mandatory/i);
-
-    // Fill Title, Problem, Domain — still blocked until Declaration checkbox is checked
-    await page.getByPlaceholder('Enter project title').fill('Solar-Powered Grain Dryer');
-    await page
-      .getByPlaceholder('Describe the problem (key challenge or need)')
-      .fill('Small farms lose 22% of harvested grain to moisture during monsoon storage.');
-    await page.getByRole('button', { name: /Select domain\(s\)/i }).click();
-    await page.getByLabel('Mechanical').check();
-    await page.getByRole('button', { name: /1 domain selected/i }).click();
-
-    await page.getByRole('button', { name: /^Save$/ }).click();
-    await expect(page.getByRole('alert')).toContainText(/must accept the declaration/i);
 
     monitor.assertClean();
   });

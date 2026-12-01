@@ -299,7 +299,8 @@ const EN: TranslationSchema = {
       {
         tag: 'Industry & Faculty',
         title: 'Industry & Faculty Advice',
-        subtitle: 'Get structured technical reviews and advice from experienced industry and academic faculty.',
+        subtitle:
+          'Receive practical guidance, technical feedback, and innovation validation from experienced professionals and educators.',
       },
     ],
     whoBadge: 'Who Is It For?',
@@ -626,7 +627,7 @@ export const TRANSLATIONS: Record<Locale, TranslationSchema> = {
         { tag: 'STEM वर्गीकरण', title: '25 व्यापक क्षेत्र · 86 विषय', subtitle: 'हर इंजीनियरिंग और विज्ञान क्षेत्र में प्रतिभा और समस्याओं को जोड़ें।' },
         { tag: 'सत्यापित पहचान', title: 'प्रमाणित कार्य (Proof of Work)', subtitle: 'केवल रिज़्यूमे नहीं, वास्तविक डिलिवरेबल्स से सत्यापित बैज अर्जित करें।' },
         { tag: 'वास्तविक चुनौतियाँ', title: 'उद्योग एवं लैब सहयोग', subtitle: 'कैंपस प्रोटोटाइप को स्टार्टअप्स, R&D लैब्स और राष्ट्रीय मिशनों से जोड़ें।' },
-        { tag: 'उद्योग एवं फैकल्टी', title: 'उद्योग एवं फैकल्टी सलाह', subtitle: 'अनुभवी उद्योग और शैक्षणिक फैकल्टी से संरचित तकनीकी समीक्षा और सलाह प्राप्त करें।' },
+        { tag: 'उद्योग एवं फैकल्टी', title: 'उद्योग एवं फैकल्टी सलाह', subtitle: 'अनुभवी पेशेवरों और शिक्षकों से व्यावहारिक मार्गदर्शन, तकनीकी फीडबैक और नवाचार सत्यापन प्राप्त करें।' },
       ],
       whoBadge: 'यह किसके लिए है?',
       whoTitle: 'भारत के नवाचार इकोसिस्टम के हर निर्माता के लिए निर्मित',

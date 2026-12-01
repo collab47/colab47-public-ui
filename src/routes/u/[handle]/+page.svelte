@@ -5,7 +5,7 @@
   import { profileApi } from '$lib/api/profile.api';
   import type { FullProfile } from '$lib/api/types';
   import { t } from '$lib/stores';
-  import { Alert, Avatar, Badge, BadgesShowcase, Button, Card, Footer, Spinner } from '$ui';
+  import { Alert, Avatar, Badge, BadgesShowcase, Button, Card, Footer, SeoHead, Spinner } from '$ui';
 
   let profile = $state<FullProfile | null>(null);
   let publicBadges = $state<UserBadgesSummary | null>(null);
@@ -34,11 +34,40 @@
         loading = false;
       });
   });
+  const profileSeoDescription = $derived(
+    (
+      profile?.headline ||
+      profile?.bio ||
+      (profile
+        ? `Explore ${profile.name}'s verified STEM projects, skills, and proof-of-work portfolio on Collab47.`
+        : 'Verified innovator portfolio on Collab47.')
+    ).slice(0, 160),
+  );
+
+  const profileJsonLd = $derived(
+    profile
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'Person',
+          name: profile.name,
+          alternateName: `@${profile.handle}`,
+          description: profileSeoDescription,
+          image: profile.avatarUrl ?? 'https://collab47.com/images/logo/collab47-logo.png',
+          url: `https://collab47.com/u/${profile.handle}`,
+        }
+      : undefined,
+  );
 </script>
 
-<svelte:head>
-  <title>{profile ? `${profile.name} (@${profile.handle})` : 'Portfolio'} · Collab47</title>
-</svelte:head>
+<SeoHead
+  title={profile ? `${profile.name} (@${profile.handle})` : 'Innovator Portfolio'}
+  description={profileSeoDescription}
+  canonicalPath={`/u/${$page.params.handle ?? ''}`}
+  image={profile?.avatarUrl ?? '/images/carasoul-bg.png'}
+  imageAlt={profile ? `${profile.name} on Collab47` : 'Collab47 Portfolio'}
+  type="profile"
+  jsonLd={profileJsonLd}
+/>
 
 <main class="c47-container public-profile">
   {#if loading}

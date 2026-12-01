@@ -9,7 +9,7 @@
     type ProjectSectionMediaItem,
   } from '$lib/api/projects.api';
   import { authState, pushToast } from '$lib/stores';
-  import { Badge, Icon, Spinner, Wordmark } from '$ui';
+  import { Badge, Icon, SeoHead, Spinner, Wordmark } from '$ui';
   import ProjectStepperIllustration from '$lib/components/projects/ProjectStepperIllustration.svelte';
 
   const shortId = $derived($page.params.shortId ?? '');
@@ -60,11 +60,39 @@
   function hasMedia(list: ProjectSectionMediaItem[] | undefined): boolean {
     return Boolean(list && list.length > 0);
   }
+  const portfolioSeoDescription = $derived(
+    (project?.problemStatement || project?.brief || 'Verified STEM project portfolio on Collab47.').slice(0, 160),
+  );
+
+  const portfolioJsonLd = $derived(
+    project
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'CreativeWork',
+          name: project.title,
+          description: portfolioSeoDescription,
+          author: {
+            '@type': 'Person',
+            name: project.authorName,
+          },
+          keywords: project.keywords.join(', '),
+          image: coverImage?.url ?? 'https://collab47.com/images/carasoul-bg.png',
+          url: `https://collab47.com/portfolio/${shortId}`,
+        }
+      : undefined,
+  );
 </script>
 
-<svelte:head>
-  <title>{project?.title ? `${project.title} · Portfolio` : 'Project Portfolio'} · Collab47</title>
-</svelte:head>
+<SeoHead
+  title={project?.title ? `${project.title} · Project Portfolio` : 'Project Portfolio'}
+  description={portfolioSeoDescription}
+  keywords={project?.keywords?.length ? `${project.keywords.join(', ')}, Collab47 portfolio` : undefined}
+  canonicalPath={`/portfolio/${shortId}`}
+  image={coverImage?.url ?? '/images/carasoul-bg.png'}
+  imageAlt={project?.title ?? 'Collab47 Project Portfolio'}
+  type="article"
+  jsonLd={portfolioJsonLd}
+/>
 
 <div class="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
   <!-- Top Action Bar -->

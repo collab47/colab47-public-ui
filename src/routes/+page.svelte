@@ -10,6 +10,7 @@
     type HeroCarouselSlide,
     Icon,
     type IconName,
+    SeoHead,
   } from '$ui';
 
   const continueHref = $derived(
@@ -233,10 +234,39 @@
       iconClass: 'bg-purple-500/15 text-purple-300 border-purple-400/25',
     },
   ];
+  const homeJsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: 'Collab47',
+      legalName: 'Collab47 Technologies Private Limited',
+      url: 'https://collab47.com',
+      logo: 'https://collab47.com/images/logo/collab47-logo.png',
+      description:
+        "India's own Innovation Platform connecting students, academic faculty, researchers, startups, and industry towards Viksit Bharat 2047.",
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'Collab47',
+      url: 'https://collab47.com',
+      inLanguage: 'en-IN',
+      description:
+        'Showcase real designs, prototypes, hardware builds, and verified proof-of-work portfolios across 25 broad domains and 86 STEM disciplines.',
+    },
+  ];
 </script>
 
+<SeoHead
+  title={`Collab47: ${$t.home.heroTitlePrimary} ${$t.home.heroTitleSecondary}`}
+  description="Welcome to India's own Innovation Platform. Connect students, academic faculty, researchers, startups, and industry to showcase verified projects, designs, and prototypes towards Viksit Bharat 2047."
+  canonicalPath="/"
+  image="/images/carasoul-bg.png"
+  imageAlt="Collab47 — Welcome to India's own Innovation Platform"
+  jsonLd={homeJsonLd}
+/>
+
 <svelte:head>
-  <title>Collab47: {$t.home.heroTitlePrimary} {$t.home.heroTitleSecondary}</title>
   <link
     rel="preload"
     as="image"

@@ -49,7 +49,7 @@ export default defineConfig({
         includeVersionFile: true,
       },
       devOptions: {
-        enabled: false,
+        enabled: true,
         suppressWarnings: true,
         type: 'module',
       },

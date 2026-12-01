@@ -1,20 +1,29 @@
 <script lang="ts">
   import { getDashboardPath } from '$lib/dashboards/role-dashboards';
   import { currentUser, isAuthenticated } from '$lib/stores';
-  import { Footer, Icon } from '$ui';
+  import { Footer, Icon, SeoHead } from '$ui';
 
   const dashboardHref = $derived(
     $currentUser ? getDashboardPath($currentUser.accountType) : '/dashboard',
   );
+
+  const careersJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: 'Careers at Collab47',
+    url: 'https://collab47.com/careers',
+    description:
+      'Explore career opportunities at Collab47. Currently there are no open positions.',
+  };
 </script>
 
-<svelte:head>
-  <title>Careers · Collab47</title>
-  <meta
-    name="description"
-    content="Explore career opportunities at Collab47. Currently there are no open positions."
-  />
-</svelte:head>
+<SeoHead
+  title="Careers"
+  description="Explore career opportunities at Collab47, India's own Innovation Platform. Currently there are no open positions — check back soon."
+  keywords="Collab47 careers, jobs at Collab47, innovation platform jobs India, edtech STEM careers"
+  canonicalPath="/careers"
+  jsonLd={careersJsonLd}
+/>
 
 <main class="relative min-h-[78vh] w-full overflow-hidden bg-[#070312] text-white">
   <div

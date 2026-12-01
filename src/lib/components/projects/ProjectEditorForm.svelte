@@ -183,6 +183,13 @@
   let isSaving = $state(false);
   let isGeneratingPortfolio = $state(false);
   let formError = $state('');
+  let hasAttemptedFinalSubmit = $state(false);
+
+  interface StepValidationFailure {
+    step: StepNumber;
+    title: string;
+    messages: string[];
+  }
 
   // ==================== STEP 1: PROJECT IDENTITY ====================
   let title = $state('');
@@ -277,9 +284,99 @@
     return Array.from(merged);
   });
 
-  const stepsUnlocked = $derived(
-    declarationAccepted && (mode === 'edit' || Boolean(savedProjectId)),
-  );
+  function getStepErrors(step: StepNumber): string[] {
+    if (step === 1) {
+      const errs: string[] = [];
+      if (!title.trim()) errs.push('Project Title is mandatory (item 1).');
+      if (!problemStatement.trim()) errs.push('Problem description is mandatory (item 2).');
+      if (selectedDomains.length === 0) errs.push('Select at least one Domain (item 5).');
+      if (!declarationAccepted) errs.push('Accept the Declaration (item 9).');
+      return errs;
+    }
+
+    if (step === 2) {
+      const errs: string[] = [];
+      const hasIncompleteMember = teamMembers.some(
+        (m) => (m.affiliation.trim() || m.email?.trim()) && !m.name.trim(),
+      );
+      if (hasIncompleteMember) {
+        errs.push('Enter Team Member Name for every added team member row.');
+      }
+      if (lookingForCollaborator) {
+        const hasValidCollabReq = collaboratorRequirements.some(
+          (r) => r.domains.length > 0 && r.skills.length > 0,
+        );
+        if (!hasValidCollabReq) {
+          errs.push(
+            'Select at least one Collaborator Domain and Skill, or switch Collaborator Search to No.',
+          );
+        }
+      }
+      return errs;
+    }
+
+    if (step === 3) {
+      const errs: string[] = [];
+      if (!projectNeedDescription.trim() && projectNeedMedia.length === 0) {
+        errs.push('Provide Project Need description or upload media (item 1).');
+      }
+      if (!preliminaryDesignDescription.trim() && preliminaryDesignMedia.length === 0) {
+        errs.push('Provide Preliminary Design description or upload media (item 2).');
+      }
+      if (!detailedDesignDescription.trim() && detailedDesignMedia.length === 0) {
+        errs.push('Provide Detailed Design description or upload media (item 3).');
+      }
+      return errs;
+    }
+
+    if (step === 4) {
+      if (!manufacturingDescription.trim() && manufacturingMedia.length === 0) {
+        return ['Provide Manufacturing details description or upload media.'];
+      }
+      return [];
+    }
+
+    if (step === 5) {
+      if (!prototypeDescription.trim() && prototypeMedia.length === 0) {
+        return ['Provide Prototype Assembly & Testing description or upload media.'];
+      }
+      return [];
+    }
+
+    if (step === 6) {
+      const hasAnyAdditional =
+        publications.some((v) => v.trim().length > 0) ||
+        patents.some((v) => v.trim().length > 0) ||
+        awards.some((v) => v.trim().length > 0) ||
+        additionalRemarks.trim().length > 0;
+      if (!hasAnyAdditional) {
+        return [
+          'Provide at least one entry in Publications, Patents, Awards, or Additional Remarks.',
+        ];
+      }
+      return [];
+    }
+
+    return [];
+  }
+
+  const allStepValidationFailures = $derived.by<StepValidationFailure[]>(() => {
+    const mandatorySteps: StepNumber[] = [1, 2, 3, 4, 5, 6];
+    const failures: StepValidationFailure[] = [];
+    for (const stepNum of mandatorySteps) {
+      const messages = getStepErrors(stepNum);
+      if (messages.length > 0) {
+        const meta = STEPS.find((s) => s.step === stepNum)!;
+        failures.push({ step: stepNum, title: meta.title, messages });
+      }
+    }
+    return failures;
+  });
+
+  const isStepComplete = (step: StepNumber): boolean => {
+    if (step === 7) return Boolean(savedShortId && (portfolioGeneratedAt || !isDraft));
+    return getStepErrors(step).length === 0;
+  };
 
   const detailedDesignWordCount = $derived.by(() => {
     const trimmed = detailedDesignDescription.trim();
@@ -705,14 +802,8 @@
     };
   }
 
-  function validateStep1(): string | null {
-    if (!title.trim()) return 'Project Title is mandatory (Step 1, item 1).';
-    if (!problemStatement.trim()) return 'Problem description is mandatory (Step 1, item 2).';
-    if (selectedDomains.length === 0) return 'Please select at least one Domain (Step 1, item 5).';
-    if (!declarationAccepted) {
-      return 'You must accept the declaration to save Step 1 and unlock Steps 2–7.';
-    }
-    return null;
+  function validateAllSteps(): StepValidationFailure[] {
+    return allStepValidationFailures;
   }
 
   function buildCreatePayload(targetIsDraft: boolean, markPortfolio = false): CreateProjectPayload {
@@ -824,10 +915,38 @@
     advanceAfterSave?: boolean;
   }): Promise<ApiProject | null> {
     formError = '';
-    const err = validateStep1();
-    if (err) {
-      formError = err;
-      activeStep = 1;
+
+    if (opts.publish || opts.markPortfolio) {
+      hasAttemptedFinalSubmit = true;
+      const failures = validateAllSteps();
+      if (failures.length > 0) {
+        const missingSteps = failures.map((f) => `Step ${f.step}`).join(', ');
+        formError = `All steps (Steps 1–6) are mandatory. Please complete: ${missingSteps}.`;
+        pushToast({
+          tone: 'error',
+          title: 'Incomplete mandatory steps',
+          message: `Please complete ${missingSteps} before generating or displaying your portfolio.`,
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return null;
+      }
+    } else if (!title.trim()) {
+      // Saving a draft requires at least a Project Title in Step 1; users can still freely browse steps using tabs or Next/Previous.
+      if (opts.advanceAfterSave) {
+        const currentIdx = STEPS.findIndex((s) => s.step === activeStep);
+        const nextStep = STEPS[currentIdx + 1];
+        if (nextStep) {
+          activeStep = nextStep.step;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        pushToast({
+          tone: 'info',
+          title: 'Moved to next step',
+          message: 'Enter a Project Title in Step 1 whenever you are ready to save a draft. All steps are validated on Step 7.',
+        });
+        return null;
+      }
+      formError = 'Enter a Project Title in Step 1 to save a draft, or navigate freely across Steps 1–7.';
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return null;
     }
@@ -929,18 +1048,6 @@
 
   function selectStep(step: StepNumber): void {
     formError = '';
-    if (step !== 1 && !stepsUnlocked) {
-      const err = validateStep1();
-      formError =
-        err ??
-        'Please save Step 1 with the declaration accepted before moving to Steps 2–7.';
-      pushToast({
-        tone: 'info',
-        title: 'Complete & Save Step 1 first',
-        message: 'Accept the declaration and click Save in Step 1 to unlock Steps 2–7.',
-      });
-      return;
-    }
     activeStep = step;
     domainDropdownOpen = false;
     openCollabDomainId = null;
@@ -1061,20 +1168,25 @@
       <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-7">
         {#each STEPS as st (st.step)}
           {@const isActive = activeStep === st.step}
-          {@const isLocked = st.step !== 1 && !stepsUnlocked}
-          {@const isCompleted = activeStepMeta.index > st.index && !isLocked}
+          {@const isCompleted = isStepComplete(st.step)}
+          {@const hasStepError =
+            hasAttemptedFinalSubmit && st.step !== 7 && !isCompleted}
           <button
             type="button"
             onclick={() => selectStep(st.step)}
             class="flex cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[11px] font-bold transition {isActive
               ? 'border-[#6D4AFF] bg-gradient-to-r from-[#6366F1] via-[#6D4AFF] to-[#7C3AED] text-white shadow-xs'
-              : isLocked
-                ? 'border-[#E8EAF6] bg-slate-50 text-slate-400 hover:border-[#DDD6FE]'
+              : hasStepError
+                ? 'border-rose-300 bg-rose-50 text-rose-700 hover:border-rose-400'
                 : isCompleted
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:border-emerald-300'
                   : 'border-[#E8EAF6] bg-[#FAF9FF] text-[#1E1B4B] hover:border-[#C4B5FD] hover:bg-[#F5F3FF]'}"
           >
-            <Icon name={isLocked ? 'lock' : isCompleted ? 'check-circle' : st.icon} size={14} class="shrink-0" />
+            <Icon
+              name={hasStepError ? 'alert-circle' : isCompleted ? 'check-circle' : st.icon}
+              size={14}
+              class="shrink-0"
+            />
             <span class="min-w-0 leading-tight">
               <span class="block text-[10px] font-extrabold opacity-80">Step {st.index}</span>
               <span class="block truncate">{st.navTitle}</span>
@@ -1087,10 +1199,33 @@
     {#if formError}
       <div
         role="alert"
-        class="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800"
+        class="flex flex-col gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3.5 text-xs font-semibold text-rose-800"
       >
-        <Icon name="alert-circle" size={16} class="mt-0.5 shrink-0 text-rose-600" />
-        <span>{formError}</span>
+        <div class="flex items-start gap-2.5">
+          <Icon name="alert-circle" size={16} class="mt-0.5 shrink-0 text-rose-600" />
+          <span class="font-bold">{formError}</span>
+        </div>
+        {#if hasAttemptedFinalSubmit && allStepValidationFailures.length > 0}
+          <ul class="flex flex-col gap-2 pl-6">
+            {#each allStepValidationFailures as fail (fail.step)}
+              <li class="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-rose-200/80 bg-white/80 px-3 py-2">
+                <div class="flex flex-col gap-0.5">
+                  <strong class="text-rose-900">Step {fail.step}: {fail.title}</strong>
+                  {#each fail.messages as msg (msg)}
+                    <span class="font-medium text-rose-700">• {msg}</span>
+                  {/each}
+                </div>
+                <button
+                  type="button"
+                  onclick={() => selectStep(fail.step)}
+                  class="shrink-0 cursor-pointer rounded-full bg-rose-600 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-rose-700"
+                >
+                  Go to Step {fail.step}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
       </div>
     {/if}
 
@@ -1643,9 +1778,9 @@
               </div>
 
               <div class="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-[#FEF3C7]/90 px-4 py-2.5 text-xs font-bold text-[#1E1B4B]">
-                <Icon name="lock" size={16} class="shrink-0 text-[#1E1B4B]" />
+                <Icon name="info" size={16} class="shrink-0 text-[#1E1B4B]" />
                 <span>
-                  You must accept the declaration to save this step and to access and edit the subsequent steps (2, 3, 4, 5, 6) and to generate the project portfolio (Step 7).
+                  You can navigate freely across all steps (Steps 1–7). All mandatory steps (Steps 1–6) and the declaration will be validated together on Step 7 before generating your project portfolio.
                 </span>
               </div>
             </div>
@@ -2657,6 +2792,69 @@
         <!-- ================================================================ -->
         {:else if activeStep === 7}
           <div class="flex flex-col gap-5">
+            <!-- Step 1–6 Mandatory Completion Checklist -->
+            <div class="flex flex-col gap-4 rounded-2xl border border-[#C4B5FD] bg-white p-5 sm:p-6">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#5B3DF5]">
+                    <Icon name="clipboard-list" size={20} />
+                  </span>
+                  <div>
+                    <h3 class="text-base font-extrabold text-[#1E1B4B]">
+                      Mandatory Steps Checklist (Steps 1–6)
+                    </h3>
+                    <p class="text-xs text-slate-600">
+                      All steps are validated before generating your project portfolio.
+                    </p>
+                  </div>
+                </div>
+                <span
+                  class="rounded-full px-3 py-1 text-xs font-extrabold {allStepValidationFailures.length === 0
+                    ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : 'border border-amber-200 bg-amber-50 text-amber-800'}"
+                >
+                  {6 - allStepValidationFailures.length} / 6 steps ready
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {#each STEPS.slice(0, 6) as st (st.step)}
+                  {@const errs = getStepErrors(st.step)}
+                  {@const done = errs.length === 0}
+                  <button
+                    type="button"
+                    onclick={() => selectStep(st.step)}
+                    class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs transition {done
+                      ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:border-emerald-300'
+                      : hasAttemptedFinalSubmit
+                        ? 'border-rose-300 bg-rose-50/80 text-rose-900 hover:border-rose-400'
+                        : 'border-[#E8EAF6] bg-[#FAF9FF] text-[#1E1B4B] hover:border-[#C4B5FD]'}"
+                  >
+                    <div class="flex min-w-0 items-center gap-2">
+                      <Icon
+                        name={done ? 'check-circle' : 'alert-circle'}
+                        size={16}
+                        class={done
+                          ? 'shrink-0 text-emerald-600'
+                          : hasAttemptedFinalSubmit
+                            ? 'shrink-0 text-rose-600'
+                            : 'shrink-0 text-amber-600'}
+                      />
+                      <div class="min-w-0">
+                        <strong class="block truncate font-extrabold">
+                          Step {st.index}: {st.navTitle}
+                        </strong>
+                        <span class="block truncate text-[11px] opacity-80">
+                          {done ? 'Complete' : `${errs.length} required ${errs.length === 1 ? 'item' : 'items'} missing`}
+                        </span>
+                      </div>
+                    </div>
+                    <Icon name="chevron-right" size={14} class="shrink-0 opacity-60" />
+                  </button>
+                {/each}
+              </div>
+            </div>
+
             <!-- Card 1: Generate Portfolio -->
             <div class="flex flex-col gap-6 rounded-2xl border border-[#C4B5FD] bg-white p-5 sm:p-7">
               <div class="flex items-start gap-3.5">
@@ -2666,7 +2864,7 @@
                 <div class="border-l-2 border-[#1E1B4B]/20 pl-3.5">
                   <h3 class="text-lg font-extrabold text-[#1E1B4B]">Generate Portfolio</h3>
                   <p class="mt-0.5 text-xs text-slate-600 sm:text-sm">
-                    Click the button below to create a consolidated project portfolio from your submitted details (Steps 1–6).
+                    Click the button below to validate all steps (Steps 1–6) and create your consolidated project portfolio.
                   </p>
                 </div>
               </div>

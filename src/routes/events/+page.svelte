@@ -1,20 +1,29 @@
 <script lang="ts">
   import { getDashboardPath } from '$lib/dashboards/role-dashboards';
   import { currentUser, isAuthenticated } from '$lib/stores';
-  import { Footer, Icon } from '$ui';
+  import { Footer, Icon, SeoHead } from '$ui';
 
   const dashboardHref = $derived(
     $currentUser ? getDashboardPath($currentUser.accountType) : '/dashboard',
   );
+
+  const eventsJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: 'Collab47 Events',
+    url: 'https://collab47.com/events',
+    description:
+      'Discover upcoming Collab47 events, hackathons, prototype showcases, and innovation challenges. Currently there are no scheduled events.',
+  };
 </script>
 
-<svelte:head>
-  <title>Events · Collab47</title>
-  <meta
-    name="description"
-    content="Discover upcoming Collab47 events, showcases, and innovation challenges. Currently there are no scheduled events."
-  />
-</svelte:head>
+<SeoHead
+  title="Events"
+  description="Discover upcoming Collab47 innovation showcases, hackathons, workshops, and industry challenges across India. Currently there are no scheduled events."
+  keywords="Collab47 events, India innovation hackathons, STEM workshops, prototype showcases, Viksit Bharat 2047 events"
+  canonicalPath="/events"
+  jsonLd={eventsJsonLd}
+/>
 
 <main class="relative min-h-[78vh] w-full overflow-hidden bg-[#070312] text-white">
   <div

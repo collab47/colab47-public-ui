@@ -1,0 +1,26 @@
+{
+  "name": "Collab47: Your Innovation, Your Identity",
+  "short_name": "Collab47",
+  "description": "Connecting students, researchers, faculty, industry, and institutions to build verified STEM projects.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#6D4AFF",
+  "background_color": "#F5F6FB",
+  "categories": ["education", "productivity", "social"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

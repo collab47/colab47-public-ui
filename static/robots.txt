@@ -1,0 +1,23 @@
+User-agent: *
+Allow: /
+Allow: /careers
+Allow: /events
+Allow: /portfolio/
+Allow: /u/
+
+Disallow: /dashboard/
+Disallow: /profile
+Disallow: /onboarding
+Disallow: /membership
+Disallow: /projects/
+Disallow: /posts/
+Disallow: /login
+Disallow: /signup
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
+Disallow: /invitations/
+Disallow: /health
+
+Sitemap: https://collab47.com/sitemap.xml

@@ -45,6 +45,12 @@
   const showPrivateSidebar = $derived(
     $isAuthenticated && isPrivateSidebarRoute($page.url.pathname),
   );
+  const isNoIndexRoute = $derived(
+    isAuthSplitRoute ||
+      isPrivateSidebarRoute($page.url.pathname) ||
+      $page.url.pathname === '/verify-email' ||
+      $page.url.pathname.startsWith('/invitations/'),
+  );
   const webManifestLink = $derived(pwaInfo ? pwaInfo.webManifest.linkTag : '');
 
   onMount(() => {
@@ -52,6 +58,15 @@
     hydrateLocale();
     hydrateSidebar();
     initPwa();
+    if (!import.meta.env.DEV && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      void navigator.serviceWorker.getRegistrations().then((regs) => {
+        for (const reg of regs) {
+          if (reg.active?.scriptURL.includes('dev-sw.js')) {
+            void reg.unregister();
+          }
+        }
+      });
+    }
     void ensureFreshSession();
     void detectUserLocation();
   });
@@ -117,6 +132,9 @@
 
 <svelte:head>
   {@html webManifestLink}
+  {#if isNoIndexRoute}
+    <meta name="robots" content="noindex, nofollow" />
+  {/if}
 </svelte:head>
 
 <div class="c47-app">

@@ -29,6 +29,7 @@ export { default as ProgressBar } from './ProgressBar.svelte';
 export { default as PwaInstallPrompt } from './PwaInstallPrompt.svelte';
 export { default as SearchBar } from './SearchBar.svelte';
 export { default as Select } from './Select.svelte';
+export { default as SeoHead } from './SeoHead.svelte';
 export { default as SocialLoginButton } from './SocialLoginButton.svelte';
 export { default as Spinner } from './Spinner.svelte';
 export { default as StatCard } from './StatCard.svelte';
