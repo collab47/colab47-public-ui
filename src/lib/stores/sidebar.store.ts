@@ -62,7 +62,7 @@ export function setDashboardSearchQuery(query: string): void {
   sidebarState.setKey('searchQuery', query);
 }
 
-const PRIVATE_ROUTE_PREFIXES = ['/dashboard', '/profile', '/onboarding', '/membership', '/projects', '/posts'] as const;
+const PRIVATE_ROUTE_PREFIXES = ['/dashboard', '/feeds', '/profile', '/onboarding', '/membership', '/projects', '/posts'] as const;
 
 export function isPrivateSidebarRoute(pathname: string): boolean {
   return PRIVATE_ROUTE_PREFIXES.some(

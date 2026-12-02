@@ -7,10 +7,11 @@
   interface Props {
     summary: UserBadgesSummary;
     compact?: boolean;
+    fullWidthItems?: boolean;
     publicOnly?: boolean;
   }
 
-  let { summary, compact = false, publicOnly = false }: Props = $props();
+  let { summary, compact = false, fullWidthItems = false, publicOnly = false }: Props = $props();
 
   let selectedCategory = $state<'all' | BadgeCategory>('all');
 
@@ -52,6 +53,10 @@
   };
 
   const earnedBadges = $derived(summary.badges.filter((b) => b.earned));
+  const compactOrderedBadges = $derived([
+    ...earnedBadges,
+    ...summary.badges.filter((b) => !b.earned),
+  ]);
 
   const visibleBadges = $derived.by(() => {
     const base = publicOnly ? earnedBadges : summary.badges;
@@ -80,7 +85,31 @@
       <BadgeIcon badgeCode="power_innovator" tier="gold" earned={true} size={38} />
     </div>
 
-    {#if earnedBadges.length === 0}
+    {#if fullWidthItems}
+      <div class="flex w-full flex-col gap-2">
+        {#each compactOrderedBadges.slice(0, 5) as badge (badge.badgeCode)}
+          {@const style = TIER_STYLES[badge.tier]}
+          <div
+            title="{badge.name} ({badge.earned ? `+${badge.points} pts` : `${badge.currentValue}/${badge.criteriaThreshold}`}): {badge.description}"
+            class="flex h-[46px] w-full items-center justify-between gap-2 rounded-full border px-3 transition {badge.earned
+              ? `${style.ring} ${style.bg} ${style.text}`
+              : 'border-[#E6E0FF] bg-[#F8F6FF] text-slate-600'}"
+          >
+            <div class="flex min-w-0 flex-1 items-center gap-2">
+              <span class="shrink-0 {badge.earned ? '' : 'opacity-70'}">
+                <BadgeIcon badgeCode={badge.badgeCode} tier={badge.tier} earned={badge.earned} size={24} />
+              </span>
+              <span class="block truncate text-xs font-bold">
+                {badge.name}
+              </span>
+            </div>
+            <span class="shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-extrabold {badge.earned ? style.text : 'text-[#6D28D9]'}">
+              {badge.earned ? `+${badge.points} pts` : `${badge.currentValue}/${badge.criteriaThreshold}`}
+            </span>
+          </div>
+        {/each}
+      </div>
+    {:else if earnedBadges.length === 0}
       <div class="flex flex-col gap-2">
         <div class="flex flex-wrap items-center gap-1.5">
           {#each summary.badges.slice(0, 6) as badge (badge.badgeCode)}

@@ -63,15 +63,15 @@
 
   function handleWorkspaceSearchSubmit(event: SubmitEvent): void {
     event.preventDefault();
-    if (!$page.url.pathname.startsWith('/dashboard')) {
-      void goto(userDashboardHref);
+    if ($page.url.pathname !== '/feeds' && !$page.url.pathname.startsWith('/dashboard')) {
+      void goto('/feeds');
     }
   }
 
   async function handleOpenNewPost(): Promise<void> {
     createMenuOpen = false;
-    if (!$page.url.pathname.startsWith('/dashboard')) {
-      await goto(userDashboardHref);
+    if ($page.url.pathname !== '/feeds') {
+      await goto('/feeds');
     }
     triggerNewPostComposer();
   }
@@ -104,8 +104,8 @@
         const transcript = e.results?.[0]?.[0]?.transcript ?? '';
         if (transcript) {
           setDashboardSearchQuery(transcript);
-          if (!$page.url.pathname.startsWith('/dashboard')) {
-            void goto(userDashboardHref);
+          if ($page.url.pathname !== '/feeds' && !$page.url.pathname.startsWith('/dashboard')) {
+            void goto('/feeds');
           }
         }
       };

@@ -46,6 +46,9 @@ export interface UpcomingEvent {
   endTime: string;
   rsvpCount: number;
   userRsvpStatus: string | null;
+  registrationUrl?: string | null;
+  sector?: string | null;
+  tags?: string[];
 }
 
 export interface SuggestedPerson {
@@ -414,6 +417,10 @@ export const dashboardApi = {
       method: 'POST',
       auth: true,
     });
+  },
+
+  listEvents(): Promise<UpcomingEvent[]> {
+    return apiRequest<UpcomingEvent[]>('/dashboard/events', { method: 'GET', auth: true });
   },
 
   toggleEventRsvp(

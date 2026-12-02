@@ -27,9 +27,12 @@
   const isOnMyDashboard = $derived(
     pathname === userDashboardHref || pathname === '/dashboard',
   );
+  const isOnFeedsPage = $derived(pathname === '/feeds');
+  const isOnSavedFeeds = $derived(
+    pathname === '/feeds' && $page.url.searchParams.get('tab') === 'saved',
+  );
   const collapsed = $derived($sidebarState.collapsed);
   const mobileOpen = $derived($sidebarState.mobileOpen);
-  const activeTab = $derived($sidebarState.activeTab);
 
   let projectsMenuOpen = $state(true);
   let workspaceMenuOpen = $state(true);
@@ -40,12 +43,12 @@
   const roleFeedNavItems = $derived<Array<{ id: string; label: string; icon: IconName }>>([
     {
       id: 'all',
-      label: 'Home',
+      label: 'Dashboard',
       icon: 'home',
     },
     {
       id: 'posts',
-      label: 'Feed',
+      label: 'Feeds',
       icon: 'film',
     },
     {
@@ -54,6 +57,13 @@
       icon: 'bookmark',
     },
   ]);
+
+  function isPrimaryNavActive(tabId: string): boolean {
+    if (tabId === 'all') return isOnMyDashboard;
+    if (tabId === 'posts') return isOnFeedsPage && !isOnSavedFeeds;
+    if (tabId === 'saved') return isOnSavedFeeds;
+    return false;
+  }
 
   const workspaceLinks = $derived<Array<{ href: string; label: string; icon: IconName }>>([
     { href: '/profile', label: $t.nav.myProfile, icon: 'user' },
@@ -78,8 +88,17 @@
   async function handleFeedNavClick(tabId: string): Promise<void> {
     setDashboardActiveTab(tabId);
     setMobileSidebarOpen(false);
-    if (!isOnMyDashboard) {
-      await goto(userDashboardHref);
+    if (tabId === 'all') {
+      if (!isOnMyDashboard) {
+        await goto(userDashboardHref);
+        return;
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const targetUrl = tabId === 'saved' ? '/feeds?tab=saved' : '/feeds';
+    if ($page.url.pathname + $page.url.search !== targetUrl) {
+      await goto(targetUrl);
       return;
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -136,7 +155,7 @@
       <!-- Primary Feed Nav (Home, Feed, Bookmarks & Saved) -->
       <div class="flex flex-col gap-0.5">
         {#each roleFeedNavItems as item (item.id)}
-          {@const active = isOnMyDashboard && activeTab === item.id}
+          {@const active = isPrimaryNavActive(item.id)}
           <button
             type="button"
             onclick={() => handleFeedNavClick(item.id)}
@@ -352,7 +371,7 @@
 
           <div class="flex flex-col gap-1">
             {#each roleFeedNavItems as item (item.id)}
-              {@const active = isOnMyDashboard && activeTab === item.id}
+              {@const active = isPrimaryNavActive(item.id)}
               <button
                 type="button"
                 onclick={() => handleFeedNavClick(item.id)}
