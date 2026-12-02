@@ -285,7 +285,9 @@
     for (const sk of options?.skills ?? []) {
       if (sk.label?.trim()) merged.add(sk.label.trim());
     }
-    return Array.from(merged);
+    return Array.from(merged).sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: 'base' }),
+    );
   });
 
   const availableAffiliations = $derived.by(() => {

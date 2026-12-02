@@ -173,7 +173,7 @@
             <div class="tag-group">
               <h4>{$t.portfolio.skills}</h4>
               <div class="tags">
-                {#each profile.skills as skill (skill.id)}
+                {#each [...profile.skills].sort((a, b) => a.skillName.localeCompare(b.skillName, undefined, { sensitivity: 'base' })) as skill (skill.id)}
                   <Badge tone="moss">{skill.skillName}</Badge>
                 {/each}
               </div>

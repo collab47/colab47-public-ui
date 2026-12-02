@@ -40,6 +40,7 @@
     variant?: ButtonVariant;
     size?: ButtonSize;
     type?: 'button' | 'submit' | 'reset';
+    form?: string;
     href?: string;
     disabled?: boolean;
     loading?: boolean;
@@ -54,6 +55,7 @@
     variant = 'primary',
     size = 'md',
     type = 'button',
+    form,
     href,
     disabled = false,
     loading = false,
@@ -75,6 +77,7 @@
 {:else}
   <button
     {type}
+    {form}
     disabled={isDisabled}
     class={classes}
     aria-label={ariaLabel}

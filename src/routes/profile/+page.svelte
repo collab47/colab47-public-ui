@@ -269,13 +269,20 @@
 
   const filteredSkillGroups = $derived.by(() => {
     const q = skillFilterQuery.trim().toLowerCase();
-    if (!q) return SKILL_CATEGORIES_CATALOG;
-    return SKILL_CATEGORIES_CATALOG.map((group) => ({
-      ...group,
-      skills: group.skills.filter(
-        (s) => s.toLowerCase().includes(q) || group.label.toLowerCase().includes(q),
-      ),
-    })).filter((group) => group.skills.length > 0);
+    return SKILL_CATEGORIES_CATALOG.map((group) => {
+      const sortedSkills = [...group.skills].sort((a, b) =>
+        a.localeCompare(b, undefined, { sensitivity: 'base' }),
+      );
+      const matchingSkills = q
+        ? sortedSkills.filter(
+            (s) => s.toLowerCase().includes(q) || group.label.toLowerCase().includes(q),
+          )
+        : sortedSkills;
+      return {
+        ...group,
+        skills: matchingSkills,
+      };
+    }).filter((group) => group.skills.length > 0);
   });
 
   const tabs = $derived<Array<{ id: string; label: string; icon: IconName }>>([
@@ -467,15 +474,9 @@
     unsavedDialogTargetTab = null;
     highlightSaveInstruction = true;
     queueMicrotask(() => {
-      const targetId =
-        activeTab === 'expertise' && !isExpertiseDomainsDirty && isSkillsDirty
-          ? 'profile-save-skills'
-          : `profile-save-${activeTab}`;
-      const el = document.getElementById(targetId);
+      const el = document.getElementById('profile-stepper-footer');
       el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      const btn = el?.querySelector('button[type="submit"], button:not([disabled])') as
-        | HTMLButtonElement
-        | null;
+      const btn = el?.querySelector('button:not([disabled])') as HTMLButtonElement | null;
       btn?.focus();
     });
   }
@@ -946,8 +947,17 @@
 
   // ==================== EXPERTISE & 90-SKILL MATRIX HANDLERS ====================
 
-  async function saveExpertise(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
+  function toggleSkillSelection(category: SkillCategory, skillName: string): void {
+    const key = skillSelectionKey(category, skillName);
+    if (selectedSkillKeys.includes(key)) {
+      selectedSkillKeys = selectedSkillKeys.filter((k) => k !== key);
+    } else {
+      selectedSkillKeys = [...selectedSkillKeys, key];
+    }
+  }
+
+  async function saveExpertiseAndSkills(event?: SubmitEvent): Promise<void> {
+    event?.preventDefault();
     sectionError = null;
     savingSection = 'expertise';
     try {
@@ -959,34 +969,7 @@
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
-      await profileApi.updateExpertise({
-        broadDomainIds: selectedDomainIds,
-        areasOfInterest,
-        interests,
-      });
-      const refreshed = await loadMyProfile();
-      if (refreshed) hydrateFormsFromProfile(refreshed);
-      pushToast({ tone: 'success', title: 'Expertise & domains updated' });
-    } catch (err) {
-      sectionError = err instanceof ApiError ? err.message : 'Failed to update expertise.';
-    } finally {
-      savingSection = null;
-    }
-  }
 
-  function toggleSkillSelection(category: SkillCategory, skillName: string): void {
-    const key = skillSelectionKey(category, skillName);
-    if (selectedSkillKeys.includes(key)) {
-      selectedSkillKeys = selectedSkillKeys.filter((k) => k !== key);
-    } else {
-      selectedSkillKeys = [...selectedSkillKeys, key];
-    }
-  }
-
-  async function saveSelectedSkills(): Promise<void> {
-    sectionError = null;
-    savingSection = 'skills';
-    try {
       const catalogLookup = new Map<string, { category: SkillCategory; skillName: string }>();
       for (const group of SKILL_CATEGORIES_CATALOG) {
         for (const s of group.skills) {
@@ -1004,21 +987,30 @@
         }
       }
 
-      const payload = selectedSkillKeys
+      const skillsPayload = selectedSkillKeys
         .map((key) => catalogLookup.get(key))
         .filter((item): item is { category: SkillCategory; skillName: string } => Boolean(item));
 
-      await profileApi.syncSkills(payload);
+      await Promise.all([
+        profileApi.updateExpertise({
+          broadDomainIds: selectedDomainIds,
+          areasOfInterest,
+          interests,
+        }),
+        profileApi.syncSkills(skillsPayload),
+      ]);
+
       const refreshed = await loadMyProfile();
       if (refreshed) hydrateFormsFromProfile(refreshed);
       pushToast({
         tone: 'success',
-        title: 'Skills saved',
-        message: `${payload.length} skill${payload.length === 1 ? '' : 's'} saved to your profile.`,
+        title: 'Expertise & skills saved',
+        message: 'Your broad domains and selected skills have been updated.',
       });
       void refreshBadges(true);
     } catch (err) {
-      sectionError = err instanceof ApiError ? err.message : 'Failed to save selected skills.';
+      sectionError =
+        err instanceof ApiError ? err.message : 'Failed to save expertise and skills.';
     } finally {
       savingSection = null;
     }
@@ -1391,29 +1383,36 @@
         </Alert>
       {/if}
 
-      <Tabs
-        {tabs}
-        {activeTab}
-        onBeforeChange={(tabId) => requestTabNavigation(tabId)}
-      />
-
-      {#if highlightSaveInstruction && currentTabHasUnsavedChanges}
-        <div
-          role="status"
-          class="flex items-center gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900 shadow-2xs"
-        >
-          <Icon name="info" size={16} class="shrink-0 text-amber-600" />
-          <span>
-            You have unsaved changes in <strong>{activeTabMeta.label}</strong>. Please click the
-            <strong class="underline">Save</strong> button below to save your data before moving to the next step.
-          </span>
+      <!-- Unified Profile Stepper Card (Header Tabs + Sub-Cards + Single Save/Navigation Footer) -->
+      <section
+        class="overflow-hidden rounded-2xl border border-[#E8EAF6] bg-white shadow-[0_6px_24px_rgba(30,27,75,0.05)]"
+      >
+        <div class="bg-[#FAF9FF] px-4 pt-4 sm:px-6">
+          <Tabs
+            {tabs}
+            {activeTab}
+            onBeforeChange={(tabId) => requestTabNavigation(tabId)}
+          />
         </div>
-      {/if}
+
+        <div class="flex flex-col gap-5 p-4 sm:p-6">
+          {#if highlightSaveInstruction && currentTabHasUnsavedChanges}
+            <div
+              role="status"
+              class="flex items-center gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900 shadow-2xs"
+            >
+              <Icon name="info" size={16} class="shrink-0 text-amber-600" />
+              <span>
+                You have unsaved changes in <strong>{activeTabMeta.label}</strong>. Please click the
+                <strong class="underline">Save</strong> button below to save your data before moving to the next step.
+              </span>
+            </div>
+          {/if}
 
       <!-- TAB 1: BASIC INFORMATION -->
       {#if activeTab === 'basic'}
         <Card title={$t.profile.tabBasic} subtitle={$t.ui.basicSubtitle}>
-          <form class="form-stack" onsubmit={saveBasicInfo}>
+          <form id="profile-form-basic" class="form-stack" onsubmit={saveBasicInfo}>
             <div class="two-col">
               <Input id="p-name" label={$t.forms.fullName} bind:value={name} required maxlength={100} />
               <Input id="p-handle" label={$t.forms.handle} prefix="@" bind:value={handle} required maxlength={50} />
@@ -1494,31 +1493,6 @@
               description={$t.ui.openToCollabHint}
               bind:checked={openToCollaborations}
             />
-
-            <div
-              id="profile-save-basic"
-              class="flex flex-wrap items-center justify-between gap-3 pt-2 {highlightSaveInstruction && isBasicDirty
-                ? 'rounded-xl bg-amber-50 p-2.5 ring-2 ring-amber-400'
-                : ''}"
-            >
-              <div class="flex flex-wrap items-center gap-2">
-                <Button type="submit" variant="primary" loading={savingSection === 'basic'}>
-                  {$t.ui.saveBasicInfo}
-                </Button>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                {#if nextTabMeta}
-                  <Button
-                    type="button"
-                    variant="primary"
-                    onclick={() => requestTabNavigation(nextTabMeta.id)}
-                  >
-                    <span>Next: {nextTabMeta.label}</span>
-                    <Icon name="arrow-right" size={14} />
-                  </Button>
-                {/if}
-              </div>
-            </div>
           </form>
         </Card>
 
@@ -1530,7 +1504,7 @@
               title={editingEducationId ? 'Edit Education' : $t.ui.addEducationBtn}
               subtitle={$t.ui.educationSubtitle}
             >
-              <form class="form-stack" onsubmit={saveEducation}>
+              <form id="profile-form-education" class="form-stack" onsubmit={saveEducation}>
                 <Select
                   id="edu-qual"
                   label={$t.forms.qualificationLevel}
@@ -1640,78 +1614,37 @@
                   label={$t.forms.currentlyStudying}
                   bind:checked={eduCurrentlyStudying}
                 />
-                <div
-                  id="profile-save-education"
-                  class="flex flex-wrap items-center justify-between gap-3 pt-2 {highlightSaveInstruction && isEducationDirty
-                    ? 'rounded-xl bg-amber-50 p-2.5 ring-2 ring-amber-400'
-                    : ''}"
-                >
-                  <div class="flex flex-wrap items-center gap-2">
-                    <Button type="submit" variant="primary" loading={savingSection === 'education'}>
-                      {editingEducationId ? 'Update Education' : $t.profile.saveChanges}
-                    </Button>
-                    {#if editingEducationId}
-                      <Button type="button" variant="outline" onclick={resetEducationForm}>
-                        Cancel Edit
-                      </Button>
-                    {/if}
+
+                {#if profile.education.length > 0}
+                  <div class="record-list border-t border-slate-200 pt-4">
+                    {#each profile.education as edu (edu.id)}
+                      <div class="record-row">
+                        <div>
+                          <strong>
+                            {edu.degree ? `${edu.degree} · ` : ''}{edu.fieldOfStudy}
+                          </strong>
+                          <p class="muted">{edu.institution}</p>
+                          <small class="muted">
+                            {edu.qualificationLevel.replace(/_/g, ' ')} · {edu.startYear ?? '—'} – {edu.currentlyStudying
+                              ? 'Present'
+                              : (edu.endYear ?? '—')}
+                          </small>
+                        </div>
+                        <div class="record-actions">
+                          <Button type="button" variant="outline" size="sm" onclick={() => startEditEducation(edu)}>
+                            Edit
+                          </Button>
+                          <Button type="button" variant="ghost" size="sm" onclick={() => removeEducation(edu.id)}>
+                            {$t.ui.remove}
+                          </Button>
+                        </div>
+                      </div>
+                    {/each}
                   </div>
-                  <div class="flex flex-wrap items-center gap-2">
-                    {#if prevTabMeta}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onclick={() => requestTabNavigation(prevTabMeta.id)}
-                      >
-                        <Icon name="arrow-left" size={14} />
-                        <span>Previous</span>
-                      </Button>
-                    {/if}
-                    {#if nextTabMeta}
-                      <Button
-                        type="button"
-                        variant="primary"
-                        onclick={() => requestTabNavigation(nextTabMeta.id)}
-                      >
-                        <span>Next: {nextTabMeta.label}</span>
-                        <Icon name="arrow-right" size={14} />
-                      </Button>
-                    {/if}
-                  </div>
-                </div>
+                {/if}
               </form>
             </Card>
           </div>
-
-          {#if profile.education.length > 0}
-            <Card>
-              <div class="record-list">
-                {#each profile.education as edu (edu.id)}
-                  <div class="record-row">
-                    <div>
-                      <strong>
-                        {edu.degree ? `${edu.degree} · ` : ''}{edu.fieldOfStudy}
-                      </strong>
-                      <p class="muted">{edu.institution}</p>
-                      <small class="muted">
-                        {edu.qualificationLevel.replace(/_/g, ' ')} · {edu.startYear ?? '—'} – {edu.currentlyStudying
-                          ? 'Present'
-                          : (edu.endYear ?? '—')}
-                      </small>
-                    </div>
-                    <div class="record-actions">
-                      <Button variant="outline" size="sm" onclick={() => startEditEducation(edu)}>
-                        Edit
-                      </Button>
-                      <Button variant="ghost" size="sm" onclick={() => removeEducation(edu.id)}>
-                        {$t.ui.remove}
-                      </Button>
-                    </div>
-                  </div>
-                {/each}
-              </div>
-            </Card>
-          {/if}
         </div>
 
       <!-- TAB 3: EXPERIENCE -->
@@ -1722,7 +1655,7 @@
               title={editingExperienceId ? 'Edit Experience' : $t.ui.addExperienceBtn}
               subtitle={$t.ui.experienceSubtitle}
             >
-              <form class="form-stack" onsubmit={saveExperience}>
+              <form id="profile-form-experience" class="form-stack" onsubmit={saveExperience}>
                 <div class="two-col">
                   <Select
                     id="exp-type"
@@ -1769,83 +1702,42 @@
                 </div>
                 <Checkbox id="exp-curr" label={$t.forms.currentlyWorking} bind:checked={expCurrentlyWorking} />
                 <Input id="exp-url" label={$t.forms.projectOrgUrl} type="url" bind:value={expUrl} placeholder="https://..." />
-                <div
-                  id="profile-save-experience"
-                  class="flex flex-wrap items-center justify-between gap-3 pt-2 {highlightSaveInstruction && isExperienceDirty
-                    ? 'rounded-xl bg-amber-50 p-2.5 ring-2 ring-amber-400'
-                    : ''}"
-                >
-                  <div class="flex flex-wrap items-center gap-2">
-                    <Button type="submit" variant="primary" loading={savingSection === 'experience'}>
-                      {editingExperienceId ? 'Update Experience' : $t.profile.saveChanges}
-                    </Button>
-                    {#if editingExperienceId}
-                      <Button type="button" variant="outline" onclick={resetExperienceForm}>
-                        Cancel Edit
-                      </Button>
-                    {/if}
+
+                {#if profile.experiences.length > 0}
+                  <div class="record-list border-t border-slate-200 pt-4">
+                    {#each profile.experiences as exp (exp.id)}
+                      <div class="record-row">
+                        <div>
+                          <strong>{exp.title}</strong>
+                          <p class="muted">{exp.organization}{exp.location ? ` · ${exp.location}` : ''}</p>
+                          <small class="muted">
+                            {exp.type.replace(/_/g, ' ')}{exp.employmentType ? ` · ${exp.employmentType.replace(/_/g, ' ')}` : ''} · {exp.startYear ?? '—'} – {exp.currentlyWorkingHere
+                              ? 'Present'
+                              : (exp.endYear ?? '—')}
+                          </small>
+                        </div>
+                        <div class="record-actions">
+                          <Button type="button" variant="outline" size="sm" onclick={() => startEditExperience(exp)}>
+                            Edit
+                          </Button>
+                          <Button type="button" variant="ghost" size="sm" onclick={() => removeExperience(exp.id)}>
+                            {$t.ui.remove}
+                          </Button>
+                        </div>
+                      </div>
+                    {/each}
                   </div>
-                  <div class="flex flex-wrap items-center gap-2">
-                    {#if prevTabMeta}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onclick={() => requestTabNavigation(prevTabMeta.id)}
-                      >
-                        <Icon name="arrow-left" size={14} />
-                        <span>Previous</span>
-                      </Button>
-                    {/if}
-                    {#if nextTabMeta}
-                      <Button
-                        type="button"
-                        variant="primary"
-                        onclick={() => requestTabNavigation(nextTabMeta.id)}
-                      >
-                        <span>Next: {nextTabMeta.label}</span>
-                        <Icon name="arrow-right" size={14} />
-                      </Button>
-                    {/if}
-                  </div>
-                </div>
+                {/if}
               </form>
             </Card>
           </div>
-
-          {#if profile.experiences.length > 0}
-            <Card>
-              <div class="record-list">
-                {#each profile.experiences as exp (exp.id)}
-                  <div class="record-row">
-                    <div>
-                      <strong>{exp.title}</strong>
-                      <p class="muted">{exp.organization}{exp.location ? ` · ${exp.location}` : ''}</p>
-                      <small class="muted">
-                        {exp.type.replace(/_/g, ' ')}{exp.employmentType ? ` · ${exp.employmentType.replace(/_/g, ' ')}` : ''} · {exp.startYear ?? '—'} – {exp.currentlyWorkingHere
-                          ? 'Present'
-                          : (exp.endYear ?? '—')}
-                      </small>
-                    </div>
-                    <div class="record-actions">
-                      <Button variant="outline" size="sm" onclick={() => startEditExperience(exp)}>
-                        Edit
-                      </Button>
-                      <Button variant="ghost" size="sm" onclick={() => removeExperience(exp.id)}>
-                        {$t.ui.remove}
-                      </Button>
-                    </div>
-                  </div>
-                {/each}
-              </div>
-            </Card>
-          {/if}
         </div>
 
       <!-- TAB 4: EXPERTISE & 90-SKILL CHECKBOX MATRIX -->
       {:else if activeTab === 'expertise'}
         <div class="flex flex-col gap-5">
           <Card title={$t.portfolio.broadDomains} subtitle={$t.ui.expertiseSubtitle}>
-            <form class="form-stack" onsubmit={saveExpertise}>
+            <form id="profile-form-expertise" class="form-stack" onsubmit={saveExpertiseAndSkills}>
               {#if domainOptions.length > 0}
                 <ChipGroup
                   label={$t.forms.broadDomainsUpTo10}
@@ -1868,26 +1760,6 @@
                   placeholder="hardware, cad-design, manufacturing"
                 />
               </div>
-              <div
-                id="profile-save-expertise"
-                class="flex flex-wrap items-center justify-between gap-3 pt-2 {highlightSaveInstruction && isExpertiseDomainsDirty
-                  ? 'rounded-xl bg-amber-50 p-2.5 ring-2 ring-amber-400'
-                  : ''}"
-              >
-                <Button type="submit" variant="primary" loading={savingSection === 'expertise'}>
-                  {$t.profile.saveChanges}
-                </Button>
-                {#if nextTabMeta}
-                  <Button
-                    type="button"
-                    variant="primary"
-                    onclick={() => requestTabNavigation(nextTabMeta.id)}
-                  >
-                    <span>Next: {nextTabMeta.label}</span>
-                    <Icon name="arrow-right" size={14} />
-                  </Button>
-                {/if}
-              </div>
             </form>
           </Card>
 
@@ -1896,27 +1768,16 @@
             subtitle="Select all skills that apply across all 9 categories — multiple selections allowed."
           >
             <div class="flex flex-col gap-4">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="relative flex-1 min-w-[220px]">
-                  <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
-                    <Icon name="search" size={14} />
-                  </span>
-                  <input
-                    type="search"
-                    bind:value={skillFilterQuery}
-                    placeholder="Filter skills (e.g., SolidWorks, ANSYS, Prototyping, Patent Research)..."
-                    class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-xs text-slate-800 outline-none focus:border-[#6D4AFF] focus:bg-white"
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  loading={savingSection === 'skills'}
-                  onclick={() => void saveSelectedSkills()}
-                >
-                  Save Selected Skills
-                </Button>
+              <div class="relative w-full">
+                <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
+                  <Icon name="search" size={14} />
+                </span>
+                <input
+                  type="search"
+                  bind:value={skillFilterQuery}
+                  placeholder="Filter skills (e.g., SolidWorks, ANSYS, Prototyping, Patent Application)..."
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-xs text-slate-800 outline-none focus:border-[#6D4AFF] focus:bg-white"
+                />
               </div>
 
               <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -1948,44 +1809,6 @@
                   </fieldset>
                 {/each}
               </div>
-
-              <div
-                id="profile-save-skills"
-                class="flex flex-wrap items-center justify-between gap-3 pt-2 {highlightSaveInstruction && isSkillsDirty
-                  ? 'rounded-xl bg-amber-50 p-2.5 ring-2 ring-amber-400'
-                  : ''}"
-              >
-                <Button
-                  type="button"
-                  variant="primary"
-                  loading={savingSection === 'skills'}
-                  onclick={() => void saveSelectedSkills()}
-                >
-                  Save Selected Skills
-                </Button>
-                <div class="flex flex-wrap items-center gap-2">
-                  {#if prevTabMeta}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onclick={() => requestTabNavigation(prevTabMeta.id)}
-                    >
-                      <Icon name="arrow-left" size={14} />
-                      <span>Previous</span>
-                    </Button>
-                  {/if}
-                  {#if nextTabMeta}
-                    <Button
-                      type="button"
-                      variant="primary"
-                      onclick={() => requestTabNavigation(nextTabMeta.id)}
-                    >
-                      <span>Next: {nextTabMeta.label}</span>
-                      <Icon name="arrow-right" size={14} />
-                    </Button>
-                  {/if}
-                </div>
-              </div>
             </div>
           </Card>
         </div>
@@ -1997,7 +1820,7 @@
             title={editingAdditionalInfoId ? 'Edit Section' : '+ Add Additional Information'}
             subtitle="Choose a preset heading or type your own heading."
           >
-            <form class="form-stack" onsubmit={saveAdditionalInfo}>
+            <form id="profile-form-additional" class="form-stack" onsubmit={saveAdditionalInfo}>
               <div class="flex flex-wrap gap-1.5">
                 {#each ADDITIONAL_INFO_PRESETS as preset (preset)}
                   <button
@@ -2032,72 +1855,30 @@
                 required
               />
 
-              <div
-                id="profile-save-additional"
-                class="flex flex-wrap items-center justify-between gap-3 pt-2 {highlightSaveInstruction && isAdditionalDirty
-                  ? 'rounded-xl bg-amber-50 p-2.5 ring-2 ring-amber-400'
-                  : ''}"
-              >
-                <div class="flex flex-wrap items-center gap-2">
-                  <Button type="submit" variant="primary" loading={savingSection === 'additional'}>
-                    {editingAdditionalInfoId ? 'Update Section' : 'Add Section'}
-                  </Button>
-                  {#if editingAdditionalInfoId}
-                    <Button type="button" variant="outline" onclick={resetAdditionalInfoForm}>
-                      Cancel Edit
-                    </Button>
-                  {/if}
+              {#if profile.additionalInfo && profile.additionalInfo.length > 0}
+                <div class="record-list border-t border-slate-200 pt-4">
+                  {#each profile.additionalInfo as item (item.id)}
+                    <div class="record-row">
+                      <div class="min-w-0 flex-1">
+                        <strong class="block text-sm font-bold text-[#1E1B4B]">{item.heading}</strong>
+                        <p class="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-600">
+                          {item.content}
+                        </p>
+                      </div>
+                      <div class="record-actions">
+                        <Button type="button" variant="outline" size="sm" onclick={() => startEditAdditionalInfo(item)}>
+                          Edit
+                        </Button>
+                        <Button type="button" variant="ghost" size="sm" onclick={() => removeAdditionalInfo(item.id)}>
+                          {$t.ui.remove}
+                        </Button>
+                      </div>
+                    </div>
+                  {/each}
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
-                  {#if prevTabMeta}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onclick={() => requestTabNavigation(prevTabMeta.id)}
-                    >
-                      <Icon name="arrow-left" size={14} />
-                      <span>Previous</span>
-                    </Button>
-                  {/if}
-                  {#if nextTabMeta}
-                    <Button
-                      type="button"
-                      variant="primary"
-                      onclick={() => requestTabNavigation(nextTabMeta.id)}
-                    >
-                      <span>Next: {nextTabMeta.label}</span>
-                      <Icon name="arrow-right" size={14} />
-                    </Button>
-                  {/if}
-                </div>
-              </div>
+              {/if}
             </form>
           </Card>
-
-          {#if profile.additionalInfo && profile.additionalInfo.length > 0}
-            <Card>
-              <div class="record-list">
-                {#each profile.additionalInfo as item (item.id)}
-                  <div class="record-row">
-                    <div class="min-w-0 flex-1">
-                      <strong class="block text-sm font-bold text-[#1E1B4B]">{item.heading}</strong>
-                      <p class="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-600">
-                        {item.content}
-                      </p>
-                    </div>
-                    <div class="record-actions">
-                      <Button variant="outline" size="sm" onclick={() => startEditAdditionalInfo(item)}>
-                        Edit
-                      </Button>
-                      <Button variant="ghost" size="sm" onclick={() => removeAdditionalInfo(item.id)}>
-                        {$t.ui.remove}
-                      </Button>
-                    </div>
-                  </div>
-                {/each}
-              </div>
-            </Card>
-          {/if}
         </div>
 
       <!-- TAB 6: ACTIVITY BADGES & ACHIEVEMENTS -->
@@ -2115,21 +1896,105 @@
           {:else}
             <p class="text-sm text-slate-500">Unable to load badges right now. Please refresh.</p>
           {/if}
-          {#if prevTabMeta}
-            <div class="mt-5 flex items-center justify-start border-t border-slate-100 pt-4">
+        </Card>
+      {/if}
+        </div>
+
+        <!-- Unified Stepper Save & Navigation Footer (Save on Left, Next Always on Right) -->
+        <div
+          id="profile-stepper-footer"
+          class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-[#FAF9FF] px-4 py-4 sm:px-6 {highlightSaveInstruction && currentTabHasUnsavedChanges
+            ? 'bg-amber-50 ring-2 ring-inset ring-amber-400'
+            : ''}"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            {#if activeTab === 'basic'}
+              <Button
+                type="submit"
+                form="profile-form-basic"
+                variant="primary"
+                loading={savingSection === 'basic'}
+              >
+                {$t.ui.saveBasicInfo}
+              </Button>
+            {:else if activeTab === 'education'}
+              <Button
+                type="submit"
+                form="profile-form-education"
+                variant="primary"
+                loading={savingSection === 'education'}
+              >
+                {editingEducationId ? 'Update Education' : $t.profile.saveChanges}
+              </Button>
+              {#if editingEducationId}
+                <Button type="button" variant="outline" onclick={resetEducationForm}>
+                  Cancel Edit
+                </Button>
+              {/if}
+            {:else if activeTab === 'experience'}
+              <Button
+                type="submit"
+                form="profile-form-experience"
+                variant="primary"
+                loading={savingSection === 'experience'}
+              >
+                {editingExperienceId ? 'Update Experience' : $t.profile.saveChanges}
+              </Button>
+              {#if editingExperienceId}
+                <Button type="button" variant="outline" onclick={resetExperienceForm}>
+                  Cancel Edit
+                </Button>
+              {/if}
+            {:else if activeTab === 'expertise'}
               <Button
                 type="button"
-                variant="outline"
-                size="sm"
+                variant="primary"
+                loading={savingSection === 'expertise'}
+                onclick={() => void saveExpertiseAndSkills()}
+              >
+                {$t.profile.saveChanges}
+              </Button>
+            {:else if activeTab === 'additional'}
+              <Button
+                type="submit"
+                form="profile-form-additional"
+                variant="primary"
+                loading={savingSection === 'additional'}
+              >
+                {editingAdditionalInfoId ? 'Update Section' : 'Add Section'}
+              </Button>
+              {#if editingAdditionalInfoId}
+                <Button type="button" variant="outline" onclick={resetAdditionalInfoForm}>
+                  Cancel Edit
+                </Button>
+              {/if}
+            {/if}
+          </div>
+
+          <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {#if prevTabMeta}
+              <Button
+                type="button"
+                variant="ghost"
                 onclick={() => requestTabNavigation(prevTabMeta.id)}
               >
                 <Icon name="arrow-left" size={14} />
-                <span>Previous: {prevTabMeta.label}</span>
+                <span>Previous</span>
               </Button>
-            </div>
-          {/if}
-        </Card>
-      {/if}
+            {/if}
+            {#if nextTabMeta}
+              <Button
+                type="button"
+                variant="primary"
+                onclick={() => requestTabNavigation(nextTabMeta.id)}
+              >
+                <span>Next: {nextTabMeta.label}</span>
+                <Icon name="arrow-right" size={14} />
+              </Button>
+            {/if}
+          </div>
+        </div>
+      </section>
     </div>
   {/if}
 </main>
