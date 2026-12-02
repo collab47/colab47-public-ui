@@ -8,7 +8,7 @@
     getDashboardPath,
   } from '$lib/dashboards/role-dashboards';
   import { authState, isAuthenticated, loadMyProfile, profileState, t } from '$lib/stores';
-  import { Badge, Button, Card, Footer, Icon, Spinner } from '$ui';
+  import { Badge, Button, Card, Icon, Spinner } from '$ui';
 
   let resolving = $state(true);
 
@@ -78,5 +78,3 @@
     </div>
   {/if}
 </main>
-
-<Footer />

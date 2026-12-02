@@ -44,7 +44,6 @@
     Card,
     Checkbox,
     ChipGroup,
-    Footer,
     Icon,
     Input,
     ProgressBar,
@@ -2074,8 +2073,6 @@
     </div>
   </div>
 {/if}
-
-<Footer />
 
 <style>
   .profile-page {

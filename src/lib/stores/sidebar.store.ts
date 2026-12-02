@@ -7,6 +7,8 @@ export interface SidebarStoreState {
   mobileOpen: boolean;
   activeTab: string;
   newProjectTrigger: number;
+  newPostTrigger: number;
+  searchQuery: string;
 }
 
 export const sidebarState = map<SidebarStoreState>({
@@ -14,6 +16,8 @@ export const sidebarState = map<SidebarStoreState>({
   mobileOpen: false,
   activeTab: 'all',
   newProjectTrigger: 0,
+  newPostTrigger: 0,
+  searchQuery: '',
 });
 
 export function hydrateSidebar(): void {
@@ -48,6 +52,14 @@ export function setDashboardActiveTab(tabId: string): void {
 
 export function triggerNewProjectComposer(): void {
   sidebarState.setKey('newProjectTrigger', sidebarState.get().newProjectTrigger + 1);
+}
+
+export function triggerNewPostComposer(): void {
+  sidebarState.setKey('newPostTrigger', sidebarState.get().newPostTrigger + 1);
+}
+
+export function setDashboardSearchQuery(query: string): void {
+  sidebarState.setKey('searchQuery', query);
 }
 
 const PRIVATE_ROUTE_PREFIXES = ['/dashboard', '/profile', '/onboarding', '/membership', '/projects', '/posts'] as const;

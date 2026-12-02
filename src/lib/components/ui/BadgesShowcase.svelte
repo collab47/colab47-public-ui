@@ -68,27 +68,27 @@
 
 {#if compact}
   <div class="flex flex-col gap-3">
-    <div class="flex items-center justify-between gap-2 rounded-xl border border-[#DDD6FE] bg-[#FAF9FF] px-3 py-2.5">
+    <div class="flex items-center justify-between gap-2 rounded-xl border border-[#EAE4FF] bg-[#F7F4FF] px-3.5 py-3">
       <div>
-        <span class="text-[11px] font-bold uppercase tracking-wide text-[#6D4AFF]">
+        <span class="text-[10px] font-extrabold tracking-wide text-[#7C3AED] uppercase">
           Level {summary.level} · {summary.levelTitle}
         </span>
-        <strong class="block text-sm font-extrabold text-[#1E1B4B]">
+        <strong class="mt-0.5 block text-[13px] font-extrabold text-slate-900">
           {summary.earnedCount} / {summary.totalBadges} Badges · {summary.totalPoints} pts
         </strong>
       </div>
-      <BadgeIcon badgeCode="power_innovator" tier="gold" earned={true} size={36} />
+      <BadgeIcon badgeCode="power_innovator" tier="gold" earned={true} size={38} />
     </div>
 
     {#if earnedBadges.length === 0}
       <div class="flex flex-col gap-2">
         <div class="flex flex-wrap items-center gap-1.5">
-          {#each summary.badges.slice(0, 7) as badge (badge.badgeCode)}
+          {#each summary.badges.slice(0, 6) as badge (badge.badgeCode)}
             <span
               title="{badge.name} (Locked): {badge.description}"
               class="inline-flex opacity-75 transition hover:scale-105 hover:opacity-100"
             >
-              <BadgeIcon badgeCode={badge.badgeCode} tier={badge.tier} earned={false} size={30} />
+              <BadgeIcon badgeCode={badge.badgeCode} tier={badge.tier} earned={false} size={28} />
             </span>
           {/each}
         </div>
@@ -97,15 +97,15 @@
         </p>
       </div>
     {:else}
-      <!-- Short Badge Icons Strip (Dashboard Right Rail) -->
+      <!-- Compact Earned Badge Mini-Pills -->
       <div class="flex flex-wrap items-center gap-1.5">
-        {#each earnedBadges.slice(0, 8) as badge (badge.badgeCode)}
+        {#each earnedBadges.slice(0, 6) as badge (badge.badgeCode)}
           {@const style = TIER_STYLES[badge.tier]}
           <span
             title="{badge.name} (+{badge.points} pts): {badge.description}"
-            class="inline-flex items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-0.5 text-[11px] font-bold shadow-2xs transition hover:scale-[1.03] {style.ring} {style.bg} {style.text}"
+            class="inline-flex items-center gap-1 rounded-full border py-0.5 pr-2 pl-0.5 text-[10px] font-bold shadow-2xs transition hover:scale-[1.03] {style.ring} {style.bg} {style.text}"
           >
-            <BadgeIcon badgeCode={badge.badgeCode} tier={badge.tier} earned={true} size={24} />
+            <BadgeIcon badgeCode={badge.badgeCode} tier={badge.tier} earned={true} size={20} />
             <span>{badge.name}</span>
           </span>
         {/each}

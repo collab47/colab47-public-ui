@@ -10,7 +10,7 @@
   } from '$lib/api/membership.api';
   import IndianPaymentCheckout from '$lib/components/membership/IndianPaymentCheckout.svelte';
   import { authState, isAuthenticated, pushToast, t } from '$lib/stores';
-  import { Alert, Badge, Button, Card, Footer, Icon, Spinner } from '$ui';
+  import { Alert, Badge, Button, Card, Icon, Spinner } from '$ui';
 
   let loading = $state(true);
   let billing = $state<BillingSummaryResponse | null>(null);
@@ -248,5 +248,3 @@
     </div>
   {/if}
 </main>
-
-<Footer />

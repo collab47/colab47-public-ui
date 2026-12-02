@@ -4,6 +4,7 @@
     | 'alert-triangle'
     | 'arrow-left'
     | 'arrow-right'
+    | 'arrow-up-right'
     | 'at-sign'
     | 'award'
     | 'bar-chart-up'
@@ -16,6 +17,7 @@
     | 'camera'
     | 'check'
     | 'check-circle'
+    | 'chevron-down'
     | 'chevron-left'
     | 'chevron-right'
     | 'clipboard-list'
@@ -35,12 +37,15 @@
     | 'file-graduation'
     | 'file-pen'
     | 'file-text'
+    | 'film'
+    | 'flame'
     | 'flask'
     | 'folder-open'
     | 'globe'
     | 'graduation-cap'
     | 'handshake'
     | 'heart'
+    | 'home'
     | 'image'
     | 'info'
     | 'landmark'
@@ -55,8 +60,11 @@
     | 'map-pin'
     | 'menu'
     | 'message-square'
+    | 'mic'
     | 'monitor'
     | 'monitor-box'
+    | 'more-horizontal'
+    | 'more-vertical'
     | 'panel-left'
     | 'play'
     | 'plus'
@@ -70,6 +78,8 @@
     | 'star'
     | 'tag'
     | 'target'
+    | 'thumbs-down'
+    | 'thumbs-up'
     | 'trash'
     | 'trending-up'
     | 'trophy'
@@ -440,6 +450,43 @@
   {:else if name === 'copy'}
     <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
     <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+  {:else if name === 'arrow-up-right'}
+    <path d="M7 7h10v10" />
+    <path d="M7 17 17 7" />
+  {:else if name === 'chevron-down'}
+    <path d="m6 9 6 6 6-6" />
+  {:else if name === 'home'}
+    <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+    <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+  {:else if name === 'film'}
+    <rect width="18" height="18" x="3" y="3" rx="2" />
+    <path d="M7 3v18" />
+    <path d="M3 7.5h4" />
+    <path d="M3 12h18" />
+    <path d="M3 16.5h4" />
+    <path d="M17 3v18" />
+    <path d="M17 7.5h4" />
+    <path d="M17 16.5h4" />
+  {:else if name === 'flame'}
+    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+  {:else if name === 'mic'}
+    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+    <line x1="12" x2="12" y1="19" y2="22" />
+  {:else if name === 'more-horizontal'}
+    <circle cx="12" cy="12" r="1" />
+    <circle cx="19" cy="12" r="1" />
+    <circle cx="5" cy="12" r="1" />
+  {:else if name === 'more-vertical'}
+    <circle cx="12" cy="12" r="1" />
+    <circle cx="12" cy="5" r="1" />
+    <circle cx="12" cy="19" r="1" />
+  {:else if name === 'thumbs-up'}
+    <path d="M7 10v12" />
+    <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+  {:else if name === 'thumbs-down'}
+    <path d="M17 14V2" />
+    <path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
   {/if}
 </svg>
 

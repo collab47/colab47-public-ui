@@ -8,7 +8,7 @@
     bleed?: boolean;
   }
 
-  let { items, sourceProjectTitle, bleed = false }: Props = $props();
+  let { items, bleed = false }: Props = $props();
   let activeIndex = $state(0);
   let activeLightboxItem = $state<ProjectMediaItem | null>(null);
 
@@ -33,11 +33,11 @@
 
 {#if currentItem}
   <div class="flex flex-col">
-    <!-- YouTube 16:9 Cinema Stage × Instagram Swipeable Carousel -->
+    <!-- YouTube 16:9 Cinema Stage × Carousel Matching Mockup -->
     <div
-      class="group relative aspect-video w-full overflow-hidden bg-[#0B0617] {bleed
-        ? 'border-y border-slate-100'
-        : 'rounded-xl border border-slate-200'}"
+      class="group relative aspect-video w-full overflow-hidden bg-[#10131C] {bleed
+        ? 'rounded-2xl border border-slate-200/80'
+        : 'rounded-2xl border border-slate-200'}"
     >
       {#if currentItem.kind === 'video'}
         <!-- svelte-ignore a11y_media_has_caption -->
@@ -51,7 +51,7 @@
       {:else}
         <button
           type="button"
-          class="block h-full w-full cursor-pointer border-0 bg-transparent p-0"
+          class="block h-full w-full cursor-pointer border-0 bg-[#F3F4F6] p-0"
           onclick={() => (activeLightboxItem = currentItem)}
           aria-label="Inspect photo: {currentItem.title}"
         >
@@ -59,16 +59,16 @@
             src={currentItem.url}
             alt={currentItem.title}
             loading="lazy"
-            class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
+            class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.015]"
           />
         </button>
       {/if}
 
-      <!-- Top-Left Media Type Pill (YouTube / Reels style) -->
+      <!-- Top-Left Media Type Pill (📷 COVER / VIDEO / PHOTO) -->
       <span
-        class="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[10px] font-bold tracking-wide text-white uppercase backdrop-blur-md"
+        class="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1 text-[10px] font-bold tracking-wider text-white uppercase backdrop-blur-md"
       >
-        <Icon name={currentItem.kind === 'video' ? 'video' : 'image'} size={11} />
+        <Icon name={currentItem.kind === 'video' ? 'video' : 'camera'} size={12} />
         <span>
           {currentItem.kind === 'video'
             ? 'Video'
@@ -78,7 +78,7 @@
         </span>
       </span>
 
-      <!-- Top-Right Instagram Carousel Counter Pill -->
+      <!-- Top-Right Carousel Counter Pill (1 / 2) -->
       {#if items.length > 1}
         <span
           class="pointer-events-none absolute top-3 right-3 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-bold tabular-nums text-white backdrop-blur-md"
@@ -86,41 +86,23 @@
           {activeIndex + 1} / {items.length}
         </span>
 
-        <!-- Left / Right Instagram Carousel Arrows -->
+        <!-- Left / Right Circular Carousel Arrows -->
         <button
           type="button"
           onclick={showPrev}
           aria-label="Previous media"
-          class="absolute top-1/2 left-2.5 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white opacity-90 shadow-md backdrop-blur-xs transition hover:bg-black/85"
+          class="absolute top-1/2 left-3 inline-flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white shadow-md backdrop-blur-xs transition hover:bg-black/80"
         >
-          <Icon name="chevron-left" size={16} />
+          <Icon name="chevron-left" size={18} />
         </button>
         <button
           type="button"
           onclick={showNext}
           aria-label="Next media"
-          class="absolute top-1/2 right-2.5 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white opacity-90 shadow-md backdrop-blur-xs transition hover:bg-black/85"
+          class="absolute top-1/2 right-3 inline-flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white shadow-md backdrop-blur-xs transition hover:bg-black/80"
         >
-          <Icon name="chevron-right" size={16} />
+          <Icon name="chevron-right" size={18} />
         </button>
-      {/if}
-
-      <!-- Bottom Caption Bar (for images so it never overlaps native video controls) -->
-      {#if currentItem.kind !== 'video'}
-        <div
-          class="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/80 via-black/30 to-transparent px-3.5 pt-8 pb-2.5"
-        >
-          <span class="truncate text-[11px] font-medium text-white/95">
-            {currentItem.title}
-          </span>
-          {#if sourceProjectTitle}
-            <span
-              class="shrink-0 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-bold text-purple-200 backdrop-blur-xs"
-            >
-              {sourceProjectTitle}
-            </span>
-          {/if}
-        </div>
       {/if}
     </div>
 
