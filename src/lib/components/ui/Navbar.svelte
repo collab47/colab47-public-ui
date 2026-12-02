@@ -308,15 +308,15 @@
       </div>
 
       <nav class="hidden items-center gap-7 md:flex" aria-label="Primary Navigation">
-        <a
-          href="/#highlights"
-          class="text-sm font-medium no-underline transition hover:no-underline {isLandingPage
-            ? 'text-purple-100/80 hover:text-white'
-            : 'font-semibold text-logo-saffron hover:text-logo-green'}"
-        >
-          {$t.nav.about}
-        </a>
         {#if !isPrivatePage}
+          <a
+            href="/#highlights"
+            class="text-sm font-medium no-underline transition hover:no-underline {isLandingPage
+              ? 'text-purple-100/80 hover:text-white'
+              : 'font-semibold text-logo-saffron hover:text-logo-green'}"
+          >
+            {$t.nav.about}
+          </a>
           <a
             href="/careers"
             class="text-sm font-medium no-underline transition hover:no-underline {isLandingPage
@@ -427,14 +427,14 @@
           ? 'border-white/10 bg-[#0A051A] text-white'
           : 'border-slate-200 bg-white'}"
       >
-        <a
-          href="/#highlights"
-          class="font-semibold {isLandingPage ? 'text-purple-100' : 'text-logo-saffron'}"
-          onclick={() => (mobileOpen = false)}
-        >
-          {$t.nav.about}
-        </a>
         {#if !isPrivatePage}
+          <a
+            href="/#highlights"
+            class="font-semibold {isLandingPage ? 'text-purple-100' : 'text-logo-saffron'}"
+            onclick={() => (mobileOpen = false)}
+          >
+            {$t.nav.about}
+          </a>
           <a
             href="/careers"
             class="font-semibold {isLandingPage ? 'text-purple-100' : 'text-logo-saffron'}"

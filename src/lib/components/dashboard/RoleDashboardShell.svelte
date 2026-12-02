@@ -113,6 +113,7 @@
   let openPostMenuId = $state<string | null>(null);
   let autoplayUpNext = $state(true);
   let showAllTrendingTags = $state(false);
+  let suggestedPeopleVisibleCount = $state(5);
   let focusedPostId = $state<string | null>(null);
 
   $effect(() => {
@@ -190,6 +191,10 @@
   const roleCopy = $derived($t.dashboard.roles[resolveDashboardTranslationKey(role)]);
   const completeness = $derived(fullProfile?.completenessPercent ?? 30);
   const overview = $derived($liveDashboardState.overview);
+  const allTrendingTags = $derived(overview?.trendingTags ?? []);
+  const visibleTrendingTags = $derived(allTrendingTags.slice(0, showAllTrendingTags ? 25 : 5));
+  const allSuggestedPeople = $derived(overview?.suggestedPeople ?? []);
+  const visibleSuggestedPeople = $derived(allSuggestedPeople.slice(0, suggestedPeopleVisibleCount));
 
   const managingMediaProject = $derived(
     $dashboardState.projects.find((p) => p.id === managingMediaProjectId) ?? null,
@@ -1717,67 +1722,72 @@
           </button>
 
           <!-- 2. Trending Tags Card -->
-          <section class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+          <section class="w-full rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
             <div class="mb-3 flex items-center justify-between gap-2">
               <h2 class="flex items-center gap-1.5 text-[13px] font-extrabold text-slate-900">
                 <Icon name="flame" size={16} class="text-orange-500" />
                 <span>{$t.ui.trendingTags}</span>
               </h2>
-              <button
-                type="button"
-                onclick={() => (showAllTrendingTags = !showAllTrendingTags)}
-                class="cursor-pointer text-[11px] font-bold text-[#7C3AED] hover:underline"
-              >
-                {showAllTrendingTags ? 'Show less' : 'View all'}
-              </button>
             </div>
-            <div class="flex flex-wrap gap-1.5">
-              {#each (overview?.trendingTags ?? []).slice(0, showAllTrendingTags ? 20 : 8) as item (item.tag)}
+            <div class="flex w-full flex-col gap-2">
+              {#each visibleTrendingTags as item (item.tag)}
                 {@const isSelected = $liveDashboardState.selectedTag === item.tag}
                 <button
                   type="button"
                   onclick={() => void handleSelectTag(item.tag)}
-                  class="inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition {isSelected
-                    ? 'border-[#7C3AED] bg-[#7C3AED] text-white'
-                    : 'border-[#EAE4FF] bg-[#F7F4FF] text-[#5B3DF5] hover:bg-[#ECE4FF]'}"
+                  class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-full border px-4 py-2 text-left text-xs font-semibold transition {isSelected
+                    ? 'border-[#7C3AED] bg-[#7C3AED] text-white shadow-2xs'
+                    : 'border-[#E6E0FF] bg-[#F8F6FF] text-[#4C2CE5] hover:border-[#C4B5FD] hover:bg-[#EFEAFF]'}"
                 >
-                  <span>#{item.tag}</span>
-                  <Icon name="arrow-up-right" size={11} class="opacity-75" />
+                  <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug">
+                    #{item.tag}
+                  </span>
+                  <Icon name="arrow-up-right" size={13} class="shrink-0 opacity-70" />
                 </button>
               {/each}
             </div>
+            {#if allTrendingTags.length > 5}
+              <div class="mt-2.5 flex justify-end">
+                <button
+                  type="button"
+                  onclick={() => (showAllTrendingTags = !showAllTrendingTags)}
+                  class="cursor-pointer text-xs font-bold text-[#7C3AED] transition hover:text-[#5B21B6] hover:underline"
+                >
+                  {showAllTrendingTags ? 'Show less' : 'View more ...'}
+                </button>
+              </div>
+            {/if}
           </section>
 
           <!-- 3. Suggested People Card -->
-          <section class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+          <section class="w-full rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
             <div class="mb-3 flex items-center justify-between gap-2">
               <h2 class="flex items-center gap-1.5 text-[13px] font-extrabold text-slate-900">
                 <Icon name="users" size={16} class="text-[#7C3AED]" />
                 <span>{$t.ui.suggestedPeople}</span>
               </h2>
-              <button
-                type="button"
-                onclick={() => (networkModalTab = 'discover')}
-                class="cursor-pointer text-[11px] font-bold text-[#7C3AED] hover:underline"
-              >
-                View all
-              </button>
             </div>
 
-            {#if overview && overview.suggestedPeople.length > 0}
-              <div class="flex flex-col gap-3">
-                {#each overview.suggestedPeople.slice(0, 4) as person (person.id)}
-                  <div class="flex items-center justify-between gap-2">
+            {#if allSuggestedPeople.length > 0}
+              <div class="flex w-full flex-col gap-2">
+                {#each visibleSuggestedPeople as person (person.id)}
+                  <div class="flex h-[52px] w-full items-center justify-between gap-2 rounded-full border border-[#E6E0FF] bg-[#F8F6FF] px-3 transition hover:border-[#C4B5FD] hover:bg-[#EFEAFF]">
                     <a
                       href="/u/{person.handle}"
-                      class="flex min-w-0 items-center gap-2.5 no-underline hover:no-underline"
+                      class="flex min-w-0 flex-1 items-center gap-2.5 no-underline hover:no-underline"
                     >
                       <Avatar name={person.name} src={person.avatarUrl} size="sm" />
-                      <div class="min-w-0">
-                        <strong class="block truncate text-xs font-extrabold text-slate-900">
+                      <div class="min-w-0 flex-1">
+                        <strong
+                          title={person.name}
+                          class="block truncate text-xs leading-tight font-extrabold text-slate-900"
+                        >
                           {person.name}
                         </strong>
-                        <span class="block truncate text-[11px] text-slate-500">
+                        <span
+                          title="@{person.handle}"
+                          class="block truncate text-[11px] leading-tight text-slate-500"
+                        >
                           @{person.handle}
                         </span>
                       </div>
@@ -1786,14 +1796,39 @@
                       type="button"
                       onclick={() => void handleToggleFollow(person.id, person.name)}
                       class="shrink-0 cursor-pointer rounded-full border px-3 py-1 text-[11px] font-bold transition {person.isFollowing
-                        ? 'border-[#DDD6FE] bg-[#F5F3FF] text-[#6D28D9]'
-                        : 'border-slate-200 bg-white text-[#6D28D9] hover:border-[#C4B5FD] hover:bg-[#F5F3FF]'}"
+                        ? 'border-[#DDD6FE] bg-[#EDE9FE] text-[#6D28D9]'
+                        : 'border-[#DDD6FE] bg-white text-[#6D28D9] hover:border-[#7C3AED] hover:bg-[#7C3AED] hover:text-white'}"
                     >
                       {person.isFollowing ? 'Following' : '+ Follow'}
                     </button>
                   </div>
                 {/each}
               </div>
+
+              {#if allSuggestedPeople.length > 5}
+                <div class="mt-2.5 flex items-center justify-between gap-2">
+                  {#if suggestedPeopleVisibleCount > 5}
+                    <button
+                      type="button"
+                      onclick={() => (suggestedPeopleVisibleCount = 5)}
+                      class="cursor-pointer text-xs font-semibold text-slate-500 transition hover:text-slate-800 hover:underline"
+                    >
+                      Show less
+                    </button>
+                  {:else}
+                    <span></span>
+                  {/if}
+                  {#if suggestedPeopleVisibleCount < allSuggestedPeople.length}
+                    <button
+                      type="button"
+                      onclick={() => (suggestedPeopleVisibleCount += 5)}
+                      class="cursor-pointer text-xs font-bold text-[#7C3AED] transition hover:text-[#5B21B6] hover:underline"
+                    >
+                      View more ...
+                    </button>
+                  {/if}
+                </div>
+              {/if}
             {:else}
               <p class="text-xs text-slate-500">
                 Invite classmates or teammates to a project to grow your Collab47 network.
