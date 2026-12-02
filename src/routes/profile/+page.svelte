@@ -61,11 +61,21 @@
   let badgesSummary = $state<UserBadgesSummary | null>(null);
   let loadingBadges = $state(false);
 
+  // Unsaved-changes tracking & confirmation dialog state
+  let savedBasicSnapshot = $state('');
+  let savedExpertiseDomainsSnapshot = $state('');
+  let savedSkillsSnapshot = $state('');
+  let profileSnapshotsReady = $state(false);
+  let unsavedDialogTargetTab = $state<string | null>(null);
+  let highlightSaveInstruction = $state(false);
+
   // Section 1: Basic Info state
   let name = $state('');
   let handle = $state('');
   let headline = $state('');
   let accountTypes = $state<string[]>(['student']);
+  const SHOW_OCCUPATION_FIELD = false;
+
   let occupations = $state<string[]>([]);
   let occupationOther = $state('');
   let college = $state('');
@@ -149,15 +159,6 @@
           .map((r) => ({ value: r.roleCode, label: r.roleName }))
       : fallbackAccountTypeOptions,
   );
-
-  const yearOptions = [
-    { value: '1', label: '1st Year' },
-    { value: '2', label: '2nd Year' },
-    { value: '3', label: '3rd Year' },
-    { value: '4', label: '4th Year' },
-    { value: '5', label: '5th Year' },
-    { value: 'graduated', label: 'Graduated' },
-  ];
 
   const dobPrivacyOptions = [
     { value: 'private', label: 'Private (only me)' },
@@ -277,37 +278,32 @@
     })).filter((group) => group.skills.length > 0);
   });
 
-  const tabs = $derived<Array<{ id: string; label: string; icon: IconName; count?: number }>>([
+  const tabs = $derived<Array<{ id: string; label: string; icon: IconName }>>([
     { id: 'basic', label: $t.profile.tabBasic, icon: 'user' },
     {
       id: 'education',
       label: $t.profile.tabEducation,
       icon: 'graduation-cap',
-      count: $profileState.profile?.education.length ?? 0,
     },
     {
       id: 'experience',
       label: $t.profile.tabExperience,
       icon: 'briefcase',
-      count: $profileState.profile?.experiences.length ?? 0,
     },
     {
       id: 'expertise',
       label: $t.profile.tabExpertise,
       icon: 'sparkles',
-      count: $profileState.profile?.skills.length ?? 0,
     },
     {
       id: 'additional',
       label: 'Additional Info',
       icon: 'plus',
-      count: $profileState.profile?.additionalInfo?.length ?? 0,
     },
     {
       id: 'badges',
       label: 'Badges',
       icon: 'award',
-      count: badgesSummary?.earnedCount ?? 0,
     },
   ]);
 
@@ -351,6 +347,149 @@
     areasOfInterestCsv = p.expertise.areasOfInterest.map((a) => a.label).join(', ');
     interestsCsv = p.expertise.interests.join(', ');
     selectedSkillKeys = p.skills.map((s) => skillSelectionKey(s.category, s.skillName));
+
+    syncProfileSnapshots();
+    highlightSaveInstruction = false;
+  }
+
+  function getBasicSnapshot(): string {
+    return JSON.stringify({
+      name,
+      handle,
+      headline,
+      accountTypes: [...accountTypes],
+      visibility,
+      college,
+      branch,
+      dateOfBirth,
+      dobPrivacy,
+      openToCollaborations,
+    });
+  }
+
+  function getExpertiseDomainsSnapshot(): string {
+    return JSON.stringify({
+      selectedDomainIds: [...selectedDomainIds].sort(),
+      areasOfInterestCsv,
+      interestsCsv,
+    });
+  }
+
+  function getSkillsSnapshot(): string {
+    return JSON.stringify([...selectedSkillKeys].sort());
+  }
+
+  function syncProfileSnapshots(): void {
+    savedBasicSnapshot = getBasicSnapshot();
+    savedExpertiseDomainsSnapshot = getExpertiseDomainsSnapshot();
+    savedSkillsSnapshot = getSkillsSnapshot();
+    profileSnapshotsReady = true;
+  }
+
+  const isBasicDirty = $derived(profileSnapshotsReady && getBasicSnapshot() !== savedBasicSnapshot);
+  const isEducationDirty = $derived(
+    Boolean(
+      editingEducationId ||
+        eduInstitutionQuery.trim() ||
+        eduDegree.trim() ||
+        eduFieldOfStudy.trim() ||
+        eduDisciplineCategory ||
+        eduStartYear ||
+        eduEndYear ||
+        eduCurrentlyStudying,
+    ),
+  );
+  const isExperienceDirty = $derived(
+    Boolean(
+      editingExperienceId ||
+        expTitle.trim() ||
+        expOrganization.trim() ||
+        expLocation.trim() ||
+        expStartYear ||
+        expEndYear ||
+        expCurrentlyWorking ||
+        expUrl.trim() ||
+        expEmploymentType,
+    ),
+  );
+  const isExpertiseDomainsDirty = $derived(
+    profileSnapshotsReady && getExpertiseDomainsSnapshot() !== savedExpertiseDomainsSnapshot,
+  );
+  const isSkillsDirty = $derived(
+    profileSnapshotsReady && getSkillsSnapshot() !== savedSkillsSnapshot,
+  );
+  const isAdditionalDirty = $derived(
+    Boolean(editingAdditionalInfoId || addInfoHeading.trim() || addInfoContent.trim()),
+  );
+
+  const currentTabHasUnsavedChanges = $derived.by(() => {
+    if (activeTab === 'basic') return isBasicDirty;
+    if (activeTab === 'education') return isEducationDirty;
+    if (activeTab === 'experience') return isExperienceDirty;
+    if (activeTab === 'expertise') return isExpertiseDomainsDirty || isSkillsDirty;
+    if (activeTab === 'additional') return isAdditionalDirty;
+    return false;
+  });
+
+  const activeTabIndex = $derived(tabs.findIndex((item) => item.id === activeTab));
+  const activeTabMeta = $derived(tabs[activeTabIndex] ?? tabs[0]!);
+  const prevTabMeta = $derived(activeTabIndex > 0 ? (tabs[activeTabIndex - 1] ?? null) : null);
+  const nextTabMeta = $derived(
+    activeTabIndex >= 0 && activeTabIndex < tabs.length - 1
+      ? (tabs[activeTabIndex + 1] ?? null)
+      : null,
+  );
+  const unsavedDialogTargetMeta = $derived(
+    unsavedDialogTargetTab
+      ? (tabs.find((item) => item.id === unsavedDialogTargetTab) ?? null)
+      : null,
+  );
+
+  function performTabNavigation(tabId: string): void {
+    sectionError = null;
+    activeTab = tabId;
+    unsavedDialogTargetTab = null;
+    highlightSaveInstruction = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function requestTabNavigation(tabId: string): boolean {
+    if (tabId === activeTab) return false;
+    if (currentTabHasUnsavedChanges) {
+      unsavedDialogTargetTab = tabId;
+      return false;
+    }
+    performTabNavigation(tabId);
+    return true;
+  }
+
+  function handleUnsavedStayToSave(): void {
+    unsavedDialogTargetTab = null;
+    highlightSaveInstruction = true;
+    queueMicrotask(() => {
+      const targetId =
+        activeTab === 'expertise' && !isExpertiseDomainsDirty && isSkillsDirty
+          ? 'profile-save-skills'
+          : `profile-save-${activeTab}`;
+      const el = document.getElementById(targetId);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const btn = el?.querySelector('button[type="submit"], button:not([disabled])') as
+        | HTMLButtonElement
+        | null;
+      btn?.focus();
+    });
+  }
+
+  function handleUnsavedCancelAndProceed(): void {
+    const target = unsavedDialogTargetTab;
+    unsavedDialogTargetTab = null;
+    if (target) {
+      performTabNavigation(target);
+    }
+  }
+
+  function handleUnsavedDismissOnly(): void {
+    unsavedDialogTargetTab = null;
   }
 
   const VALID_PROFILE_TABS = new Set([
@@ -408,6 +547,72 @@
     }
   });
 
+  let photoMenu = $state<'avatar' | 'cover' | null>(null);
+  let showUrlInputFor = $state<'avatar' | 'cover' | null>(null);
+  let photoUrlDraft = $state('');
+
+  function openPhotoMenu(target: 'avatar' | 'cover'): void {
+    if (photoMenu === target) {
+      photoMenu = null;
+      showUrlInputFor = null;
+      return;
+    }
+    photoMenu = target;
+    showUrlInputFor = null;
+    photoUrlDraft = target === 'avatar' ? avatarUrl : coverImageUrl;
+  }
+
+  function closePhotoMenu(): void {
+    photoMenu = null;
+    showUrlInputFor = null;
+  }
+
+  async function persistProfileMedia(
+    target: 'avatar' | 'cover',
+    nextUrl: string | null,
+    successTitle: string,
+  ): Promise<void> {
+    const selectedRoles = (accountTypes.length > 0 ? accountTypes : ['student']) as AccountType[];
+    const primaryAccountType = selectedRoles[0] ?? 'student';
+    const nextAvatar = target === 'avatar' ? nextUrl : avatarUrl.trim() || null;
+    const nextCover = target === 'cover' ? nextUrl : coverImageUrl.trim() || null;
+
+    const updated = await profileApi.updateBasicInfo({
+      name: (name.trim() || $profileState.profile?.name || 'Member'),
+      handle: (handle.trim() || $profileState.profile?.handle || 'member').toLowerCase(),
+      headline: headline.trim() || null,
+      accountType: primaryAccountType,
+      accountTypes: selectedRoles,
+      occupations: occupations as OccupationCode[],
+      occupationOther: occupations.includes('other') ? occupationOther.trim() : null,
+      college: college.trim() || null,
+      branch: branch.trim() || null,
+      yearOfStudy: (yearOfStudy || null) as YearOfStudy | null,
+      studentId: studentId.trim() || null,
+      city: city.trim() || null,
+      dateOfBirth: dateOfBirth || null,
+      dobPrivacy,
+      visibility,
+      openToCollaborations,
+      avatarUrl: nextAvatar,
+      coverImageUrl: nextCover,
+    });
+    setProfile(updated);
+    updateAuthUser({
+      name: updated.name,
+      handle: updated.handle,
+      accountType: updated.accountType,
+      primaryRole: updated.primaryRole,
+      roles: updated.roles,
+      avatarUrl: updated.avatarUrl,
+      college: updated.college,
+      city: updated.city,
+    });
+    hydrateFormsFromProfile(updated);
+    pushToast({ tone: 'success', title: successTitle });
+    void refreshBadges(true);
+  }
+
   async function handleProfileImageUpload(
     event: Event,
     target: 'avatar' | 'cover',
@@ -418,6 +623,7 @@
     if (!file) return;
 
     sectionError = null;
+    closePhotoMenu();
     if (target === 'avatar') uploadingAvatar = true;
     else uploadingCover = true;
 
@@ -433,15 +639,64 @@
         } else {
           coverImageUrl = uploaded.url;
         }
-        pushToast({
-          tone: 'success',
-          title: target === 'avatar' ? 'Avatar uploaded' : 'Cover image uploaded',
-          message: 'Uploaded successfully. Click Save Changes to persist on your profile.',
-        });
+        await persistProfileMedia(
+          target,
+          uploaded.url,
+          target === 'avatar' ? 'Profile photo updated' : 'Cover photo updated',
+        );
       }
     } catch (err) {
       sectionError =
         err instanceof ApiError ? err.message : 'Unable to upload image. Please try again.';
+    } finally {
+      if (target === 'avatar') uploadingAvatar = false;
+      else uploadingCover = false;
+    }
+  }
+
+  async function applyProfileMediaUrl(target: 'avatar' | 'cover'): Promise<void> {
+    const trimmed = photoUrlDraft.trim();
+    if (!trimmed) {
+      sectionError = 'Please enter a valid image URL.';
+      return;
+    }
+    sectionError = null;
+    if (target === 'avatar') uploadingAvatar = true;
+    else uploadingCover = true;
+    try {
+      if (target === 'avatar') avatarUrl = trimmed;
+      else coverImageUrl = trimmed;
+      await persistProfileMedia(
+        target,
+        trimmed,
+        target === 'avatar' ? 'Profile photo updated' : 'Cover photo updated',
+      );
+      closePhotoMenu();
+    } catch (err) {
+      sectionError =
+        err instanceof ApiError ? err.message : 'Unable to save image URL. Please try again.';
+    } finally {
+      if (target === 'avatar') uploadingAvatar = false;
+      else uploadingCover = false;
+    }
+  }
+
+  async function removeProfileMedia(target: 'avatar' | 'cover'): Promise<void> {
+    sectionError = null;
+    closePhotoMenu();
+    if (target === 'avatar') uploadingAvatar = true;
+    else uploadingCover = true;
+    try {
+      if (target === 'avatar') avatarUrl = '';
+      else coverImageUrl = '';
+      await persistProfileMedia(
+        target,
+        null,
+        target === 'avatar' ? 'Profile photo removed' : 'Cover photo removed',
+      );
+    } catch (err) {
+      sectionError =
+        err instanceof ApiError ? err.message : 'Unable to remove image. Please try again.';
     } finally {
       if (target === 'avatar') uploadingAvatar = false;
       else uploadingCover = false;
@@ -664,6 +919,7 @@
         pushToast({ tone: 'success', title: 'Experience added' });
       }
       resetExperienceForm();
+      highlightSaveInstruction = false;
       await loadMyProfile();
     } catch (err) {
       sectionError =
@@ -708,7 +964,8 @@
         areasOfInterest,
         interests,
       });
-      await loadMyProfile();
+      const refreshed = await loadMyProfile();
+      if (refreshed) hydrateFormsFromProfile(refreshed);
       pushToast({ tone: 'success', title: 'Expertise & domains updated' });
     } catch (err) {
       sectionError = err instanceof ApiError ? err.message : 'Failed to update expertise.';
@@ -802,6 +1059,7 @@
         pushToast({ tone: 'success', title: 'Additional information added' });
       }
       resetAdditionalInfoForm();
+      highlightSaveInstruction = false;
       await loadMyProfile();
       void refreshBadges(true);
     } catch (err) {
@@ -825,6 +1083,14 @@
   }
 </script>
 
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key === 'Escape' && unsavedDialogTargetTab !== null) {
+      handleUnsavedDismissOnly();
+    }
+  }}
+/>
+
 <svelte:head>
   <title>My Profile · Collab47</title>
 </svelte:head>
@@ -838,55 +1104,281 @@
     {@const profile = $profileState.profile}
 
     <div class="profile-stack">
-      <!-- Profile Summary Header -->
-      <Card surface="paper" padding="lg" elevated>
-        <div class="profile-hero">
-          <div class="profile-hero__left">
-            <Avatar name={profile.name} src={profile.avatarUrl} size="lg" />
-            <div>
-              <div class="profile-hero__title-row">
-                <h1>{profile.name}</h1>
-                {#if profile.roles && profile.roles.length > 0}
-                  {#each profile.roles as role (role.roleId)}
-                    <Badge tone={role.isPrimary ? 'saffron' : 'neutral'}>
-                      {role.badgeLabel ?? role.roleName}
-                    </Badge>
-                  {/each}
-                {:else}
-                  <Badge tone="saffron">{profile.accountType}</Badge>
+      <!-- Facebook / LinkedIn-Style Interactive Profile Header (Cover + Avatar) -->
+      <section
+        class="overflow-visible rounded-2xl border border-[#E8EAF6] bg-white shadow-[0_8px_30px_rgba(30,27,75,0.06)]"
+      >
+        <!-- Hidden File Pickers for Direct Cover & Avatar Upload -->
+        <input
+          bind:this={avatarFileEl}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+          class="hidden"
+          onchange={(e) => handleProfileImageUpload(e, 'avatar')}
+        />
+        <input
+          bind:this={coverFileEl}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+          class="hidden"
+          onchange={(e) => handleProfileImageUpload(e, 'cover')}
+        />
+
+        <!-- Cover Image Banner -->
+        <div
+          class="relative h-40 w-full rounded-t-2xl bg-gradient-to-r from-[#312E81] via-[#5B3DF5] to-[#9333EA] sm:h-52"
+        >
+          {#if coverImageUrl || profile.coverImageUrl}
+            <img
+              src={coverImageUrl || profile.coverImageUrl || ''}
+              alt="{profile.name} cover banner"
+              class="h-full w-full rounded-t-2xl object-cover"
+            />
+            <div
+              class="pointer-events-none absolute inset-0 rounded-t-2xl bg-gradient-to-t from-black/35 via-transparent to-black/15"
+            ></div>
+          {:else}
+            <div
+              class="pointer-events-none absolute inset-0 rounded-t-2xl bg-[radial-gradient(circle_at_20%_25%,rgba(232,121,249,0.35),transparent_55%),radial-gradient(circle_at_85%_75%,rgba(129,140,248,0.4),transparent_55%)]"
+            ></div>
+          {/if}
+
+          {#if uploadingCover}
+            <div
+              class="absolute inset-0 z-10 flex items-center justify-center rounded-t-2xl bg-black/45 backdrop-blur-xs"
+            >
+              <div class="inline-flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-xs font-bold text-[#1E1B4B] shadow-md">
+                <Spinner size="sm" />
+                <span>Updating cover photo...</span>
+              </div>
+            </div>
+          {/if}
+
+          <!-- Edit Cover Button + Popover -->
+          <div class="absolute right-4 bottom-3 z-20">
+            <button
+              type="button"
+              disabled={uploadingCover}
+              onclick={() => openPhotoMenu('cover')}
+              class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/30 bg-white/95 px-3.5 py-2 text-xs font-bold text-[#1E1B4B] shadow-md backdrop-blur-md transition hover:bg-white hover:text-[#5B3DF5] disabled:opacity-60"
+            >
+              <Icon name="camera" size={15} />
+              <span>{coverImageUrl || profile.coverImageUrl ? 'Edit cover photo' : 'Add cover photo'}</span>
+            </button>
+
+            {#if photoMenu === 'cover'}
+              <div
+                class="absolute right-0 mt-2 w-64 rounded-2xl border border-[#DDD6FE] bg-white p-2 shadow-xl"
+              >
+                <button
+                  type="button"
+                  onclick={() => coverFileEl?.click()}
+                  class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#1E1B4B] transition hover:bg-[#F5F3FF] hover:text-[#5B3DF5]"
+                >
+                  <Icon name="upload" size={15} />
+                  <span>Upload cover photo</span>
+                </button>
+                <button
+                  type="button"
+                  onclick={() => {
+                    showUrlInputFor = showUrlInputFor === 'cover' ? null : 'cover';
+                    photoUrlDraft = coverImageUrl || profile.coverImageUrl || '';
+                  }}
+                  class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#1E1B4B] transition hover:bg-[#F5F3FF] hover:text-[#5B3DF5]"
+                >
+                  <Icon name="link" size={15} />
+                  <span>Use image URL</span>
+                </button>
+                {#if showUrlInputFor === 'cover'}
+                  <div class="mt-1.5 flex flex-col gap-1.5 border-t border-[#F1F2FA] px-2 pt-2 pb-1">
+                    <input
+                      id="p-cover"
+                      type="url"
+                      bind:value={photoUrlDraft}
+                      placeholder="https://example.com/cover.jpg"
+                      class="w-full rounded-lg border border-[#C4B5FD] px-2.5 py-1.5 text-xs text-[#1E1B4B] focus:border-[#6D4AFF] focus:outline-none"
+                    />
+                    <div class="flex justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onclick={closePhotoMenu}
+                        class="cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-100"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onclick={() => applyProfileMediaUrl('cover')}
+                        class="cursor-pointer rounded-lg bg-[#5B3DF5] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#4F46E5]"
+                      >
+                        Save
+                      </button>
+                    </div>
+                  </div>
                 {/if}
-                {#if profile.openToCollaborations}
-                  <Badge tone="moss">Open to Collaborations</Badge>
-                {/if}
-                {#if badgesSummary}
-                  <Badge tone="ink">
-                    Lvl {badgesSummary.level} · {badgesSummary.earnedCount}/{badgesSummary.totalBadges} Badges
-                  </Badge>
+                {#if coverImageUrl || profile.coverImageUrl}
+                  <button
+                    type="button"
+                    onclick={() => removeProfileMedia('cover')}
+                    class="mt-1 flex w-full cursor-pointer items-center gap-2.5 rounded-xl border-t border-[#F1F2FA] px-3 py-2 text-left text-xs font-bold text-rose-600 transition hover:bg-rose-50"
+                  >
+                    <Icon name="trash" size={15} />
+                    <span>Remove cover photo</span>
+                  </button>
                 {/if}
               </div>
-              <p class="muted">@{profile.handle} · {profile.email}</p>
-              {#if profile.headline}
-                <p class="headline">{profile.headline}</p>
-              {/if}
+            {/if}
+          </div>
+        </div>
+
+        <!-- Profile Avatar (Overlapping Cover) + Identity Info -->
+        <div class="px-5 pb-6 sm:px-7">
+          <div class="profile-hero">
+            <div class="profile-hero__left">
+              <!-- Overlapping Avatar with Direct Camera Button -->
+              <div class="relative -mt-12 shrink-0 sm:-mt-16">
+                <div
+                  class="relative h-24 w-24 overflow-hidden rounded-full bg-white ring-4 ring-white shadow-lg sm:h-28 sm:w-28"
+                >
+                  {#if avatarUrl || profile.avatarUrl}
+                    <img
+                      src={avatarUrl || profile.avatarUrl || ''}
+                      alt={profile.name}
+                      class="h-full w-full object-cover"
+                    />
+                  {:else}
+                    <div class="flex h-full w-full items-center justify-center bg-[#EDE9FE]">
+                      <Avatar name={profile.name} src={null} size="lg" />
+                    </div>
+                  {/if}
+
+                  {#if uploadingAvatar}
+                    <div class="absolute inset-0 flex items-center justify-center bg-black/45">
+                      <Spinner size="sm" />
+                    </div>
+                  {/if}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={uploadingAvatar}
+                  onclick={() => openPhotoMenu('avatar')}
+                  title="Edit profile photo"
+                  aria-label="Edit profile photo"
+                  class="absolute right-0 bottom-0 z-20 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#F5F3FF] text-[#1E1B4B] shadow-md transition hover:bg-[#5B3DF5] hover:text-white disabled:opacity-60"
+                >
+                  <Icon name="camera" size={16} />
+                </button>
+
+                {#if photoMenu === 'avatar'}
+                  <div
+                    class="absolute left-0 z-30 mt-2 w-64 rounded-2xl border border-[#DDD6FE] bg-white p-2 shadow-xl"
+                  >
+                    <button
+                      type="button"
+                      onclick={() => avatarFileEl?.click()}
+                      class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#1E1B4B] transition hover:bg-[#F5F3FF] hover:text-[#5B3DF5]"
+                    >
+                      <Icon name="upload" size={15} />
+                      <span>Upload profile photo</span>
+                    </button>
+                    <button
+                      type="button"
+                      onclick={() => {
+                        showUrlInputFor = showUrlInputFor === 'avatar' ? null : 'avatar';
+                        photoUrlDraft = avatarUrl || profile.avatarUrl || '';
+                      }}
+                      class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#1E1B4B] transition hover:bg-[#F5F3FF] hover:text-[#5B3DF5]"
+                    >
+                      <Icon name="link" size={15} />
+                      <span>Use image URL</span>
+                    </button>
+                    {#if showUrlInputFor === 'avatar'}
+                      <div class="mt-1.5 flex flex-col gap-1.5 border-t border-[#F1F2FA] px-2 pt-2 pb-1">
+                        <input
+                          id="p-avatar"
+                          type="url"
+                          bind:value={photoUrlDraft}
+                          placeholder="https://example.com/photo.jpg"
+                          class="w-full rounded-lg border border-[#C4B5FD] px-2.5 py-1.5 text-xs text-[#1E1B4B] focus:border-[#6D4AFF] focus:outline-none"
+                        />
+                        <div class="flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onclick={closePhotoMenu}
+                            class="cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-100"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onclick={() => applyProfileMediaUrl('avatar')}
+                            class="cursor-pointer rounded-lg bg-[#5B3DF5] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#4F46E5]"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      </div>
+                    {/if}
+                    {#if avatarUrl || profile.avatarUrl}
+                      <button
+                        type="button"
+                        onclick={() => removeProfileMedia('avatar')}
+                        class="mt-1 flex w-full cursor-pointer items-center gap-2.5 rounded-xl border-t border-[#F1F2FA] px-3 py-2 text-left text-xs font-bold text-rose-600 transition hover:bg-rose-50"
+                      >
+                        <Icon name="trash" size={15} />
+                        <span>Remove profile photo</span>
+                      </button>
+                    {/if}
+                  </div>
+                {/if}
+              </div>
+
+              <div class="pt-3">
+                <div class="profile-hero__title-row">
+                  <h1>{profile.name}</h1>
+                  {#if profile.roles && profile.roles.length > 0}
+                    {#each profile.roles as role (role.roleId)}
+                      <Badge tone={role.isPrimary ? 'saffron' : 'neutral'}>
+                        {role.badgeLabel ?? role.roleName}
+                      </Badge>
+                    {/each}
+                  {:else}
+                    <Badge tone="saffron">{profile.accountType}</Badge>
+                  {/if}
+                  {#if profile.openToCollaborations}
+                    <Badge tone="moss">Open to Collaborations</Badge>
+                  {/if}
+                  {#if badgesSummary}
+                    <Badge tone="ink">
+                      Lvl {badgesSummary.level} · {badgesSummary.earnedCount}/{badgesSummary.totalBadges} Badges
+                    </Badge>
+                  {/if}
+                </div>
+                <p class="muted">@{profile.handle} · {profile.email}</p>
+                {#if profile.headline}
+                  <p class="headline">{profile.headline}</p>
+                {/if}
+              </div>
+            </div>
+
+            <div class="profile-hero__right pt-3">
+              <Button variant="outline" size="sm" href="/u/{profile.handle}">
+                <Icon name="external-link" size={15} />
+                <span>{$t.profile.viewPublicPortfolio}</span>
+              </Button>
+              <Button variant="ghost" size="sm" href="/onboarding">
+                <Icon name="compass" size={15} />
+                <span>{$t.footer.onboardingWizard}</span>
+              </Button>
             </div>
           </div>
 
-          <div class="profile-hero__right">
-            <Button variant="outline" size="sm" href="/u/{profile.handle}">
-              <Icon name="external-link" size={15} />
-              <span>{$t.profile.viewPublicPortfolio}</span>
-            </Button>
-            <Button variant="ghost" size="sm" href="/onboarding">
-              <Icon name="compass" size={15} />
-              <span>{$t.footer.onboardingWizard}</span>
-            </Button>
+          <div class="profile-hero__progress">
+            <ProgressBar value={profile.completenessPercent} label={$t.forms.profileCompleteness} />
           </div>
         </div>
-
-        <div class="profile-hero__progress">
-          <ProgressBar value={profile.completenessPercent} label={$t.forms.profileCompleteness} />
-        </div>
-      </Card>
+      </section>
 
       {#if sectionError}
         <Alert
@@ -899,7 +1391,24 @@
         </Alert>
       {/if}
 
-      <Tabs {tabs} bind:activeTab onchange={() => (sectionError = null)} />
+      <Tabs
+        {tabs}
+        {activeTab}
+        onBeforeChange={(tabId) => requestTabNavigation(tabId)}
+      />
+
+      {#if highlightSaveInstruction && currentTabHasUnsavedChanges}
+        <div
+          role="status"
+          class="flex items-center gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900 shadow-2xs"
+        >
+          <Icon name="info" size={16} class="shrink-0 text-amber-600" />
+          <span>
+            You have unsaved changes in <strong>{activeTabMeta.label}</strong>. Please click the
+            <strong class="underline">Save</strong> button below to save your data before moving to the next step.
+          </span>
+        </div>
+      {/if}
 
       <!-- TAB 1: BASIC INFORMATION -->
       {#if activeTab === 'basic'}
@@ -933,7 +1442,7 @@
               bind:value={visibility}
             />
 
-            {#if occupationOptions.length > 0}
+            {#if SHOW_OCCUPATION_FIELD && occupationOptions.length > 0}
               <ChipGroup
                 label={$t.forms.occupations}
                 options={occupationOptions}
@@ -942,7 +1451,7 @@
               />
             {/if}
 
-            {#if occupations.includes('other')}
+            {#if SHOW_OCCUPATION_FIELD && occupations.includes('other')}
               <Input
                 id="p-occ-other"
                 label={$t.forms.specifyOccupation}
@@ -957,7 +1466,7 @@
                 id="p-college"
                 label={$t.forms.collegeUniversity}
                 bind:value={college}
-                placeholder="e.g., ABC University"
+                placeholder="e.g., ABC University or Industry Organization"
                 maxlength={200}
               />
               <Input
@@ -967,18 +1476,6 @@
                 placeholder="e.g., Mechanical Engineering"
                 maxlength={150}
               />
-            </div>
-
-            <div class="three-col">
-              <Select
-                id="p-year"
-                label={$t.forms.yearOfStudy}
-                options={yearOptions}
-                placeholder="Select year"
-                bind:value={yearOfStudy}
-              />
-              <Input id="p-student-id" label={$t.forms.studentRollId} bind:value={studentId} maxlength={100} />
-              <Input id="p-city" label={$t.forms.city} bind:value={city} maxlength={120} />
             </div>
 
             <div class="two-col">
@@ -991,66 +1488,6 @@
               />
             </div>
 
-            <div class="two-col">
-              <div class="flex flex-col gap-2">
-                <Input
-                  id="p-avatar"
-                  label={$t.forms.avatarImage}
-                  type="url"
-                  bind:value={avatarUrl}
-                  placeholder="https://..."
-                />
-                <div class="flex items-center gap-2">
-                  <input
-                    bind:this={avatarFileEl}
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-                    class="hidden"
-                    onchange={(e) => handleProfileImageUpload(e, 'avatar')}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    loading={uploadingAvatar}
-                    onclick={() => avatarFileEl?.click()}
-                  >
-                    <Icon name="upload" size={14} />
-                    <span>{uploadingAvatar ? $t.ui.uploading : $t.forms.uploadAvatar}</span>
-                  </Button>
-                </div>
-              </div>
-
-              <div class="flex flex-col gap-2">
-                <Input
-                  id="p-cover"
-                  label={$t.forms.coverImage}
-                  type="url"
-                  bind:value={coverImageUrl}
-                  placeholder="https://..."
-                />
-                <div class="flex items-center gap-2">
-                  <input
-                    bind:this={coverFileEl}
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-                    class="hidden"
-                    onchange={(e) => handleProfileImageUpload(e, 'cover')}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    loading={uploadingCover}
-                    onclick={() => coverFileEl?.click()}
-                  >
-                    <Icon name="upload" size={14} />
-                    <span>{uploadingCover ? $t.ui.uploading : $t.forms.uploadCover}</span>
-                  </Button>
-                </div>
-              </div>
-            </div>
-
             <Checkbox
               id="p-open-collab"
               label={$t.forms.openToCollaborations}
@@ -1058,49 +1495,36 @@
               bind:checked={openToCollaborations}
             />
 
-            <div class="form-footer">
-              <Button type="submit" variant="primary" loading={savingSection === 'basic'}>
-                {$t.ui.saveBasicInfo}
-              </Button>
+            <div
+              id="profile-save-basic"
+              class="flex flex-wrap items-center justify-between gap-3 pt-2 {highlightSaveInstruction && isBasicDirty
+                ? 'rounded-xl bg-amber-50 p-2.5 ring-2 ring-amber-400'
+                : ''}"
+            >
+              <div class="flex flex-wrap items-center gap-2">
+                <Button type="submit" variant="primary" loading={savingSection === 'basic'}>
+                  {$t.ui.saveBasicInfo}
+                </Button>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                {#if nextTabMeta}
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onclick={() => requestTabNavigation(nextTabMeta.id)}
+                  >
+                    <span>Next: {nextTabMeta.label}</span>
+                    <Icon name="arrow-right" size={14} />
+                  </Button>
+                {/if}
+              </div>
             </div>
           </form>
         </Card>
 
       <!-- TAB 2: EDUCATION -->
       {:else if activeTab === 'education'}
-        <div class="section-grid">
-          <Card title="{$t.profile.tabEducation} ({profile.education.length})">
-            {#if profile.education.length === 0}
-              <p class="muted">{$t.ui.noEducationYet}</p>
-            {:else}
-              <div class="record-list">
-                {#each profile.education as edu (edu.id)}
-                  <div class="record-row">
-                    <div>
-                      <strong>
-                        {edu.degree ? `${edu.degree} · ` : ''}{edu.fieldOfStudy}
-                      </strong>
-                      <p class="muted">{edu.institution}</p>
-                      <small class="muted">
-                        {edu.qualificationLevel.replace(/_/g, ' ')} · {edu.startYear ?? '—'} – {edu.currentlyStudying
-                          ? 'Present'
-                          : (edu.endYear ?? '—')}
-                      </small>
-                    </div>
-                    <div class="record-actions">
-                      <Button variant="outline" size="sm" onclick={() => startEditEducation(edu)}>
-                        Edit
-                      </Button>
-                      <Button variant="ghost" size="sm" onclick={() => removeEducation(edu.id)}>
-                        {$t.ui.remove}
-                      </Button>
-                    </div>
-                  </div>
-                {/each}
-              </div>
-            {/if}
-          </Card>
-
+        <div class="flex flex-col gap-5">
           <div id="edu-form-card">
             <Card
               title={editingEducationId ? 'Edit Education' : $t.ui.addEducationBtn}
@@ -1216,54 +1640,83 @@
                   label={$t.forms.currentlyStudying}
                   bind:checked={eduCurrentlyStudying}
                 />
-                <div class="form-footer gap-2">
-                  {#if editingEducationId}
-                    <Button type="button" variant="outline" onclick={resetEducationForm}>
-                      Cancel Edit
+                <div
+                  id="profile-save-education"
+                  class="flex flex-wrap items-center justify-between gap-3 pt-2 {highlightSaveInstruction && isEducationDirty
+                    ? 'rounded-xl bg-amber-50 p-2.5 ring-2 ring-amber-400'
+                    : ''}"
+                >
+                  <div class="flex flex-wrap items-center gap-2">
+                    <Button type="submit" variant="primary" loading={savingSection === 'education'}>
+                      {editingEducationId ? 'Update Education' : $t.profile.saveChanges}
                     </Button>
-                  {/if}
-                  <Button type="submit" variant="primary" loading={savingSection === 'education'}>
-                    {editingEducationId ? 'Update Education' : $t.profile.saveChanges}
-                  </Button>
+                    {#if editingEducationId}
+                      <Button type="button" variant="outline" onclick={resetEducationForm}>
+                        Cancel Edit
+                      </Button>
+                    {/if}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    {#if prevTabMeta}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onclick={() => requestTabNavigation(prevTabMeta.id)}
+                      >
+                        <Icon name="arrow-left" size={14} />
+                        <span>Previous</span>
+                      </Button>
+                    {/if}
+                    {#if nextTabMeta}
+                      <Button
+                        type="button"
+                        variant="primary"
+                        onclick={() => requestTabNavigation(nextTabMeta.id)}
+                      >
+                        <span>Next: {nextTabMeta.label}</span>
+                        <Icon name="arrow-right" size={14} />
+                      </Button>
+                    {/if}
+                  </div>
                 </div>
               </form>
             </Card>
           </div>
-        </div>
 
-      <!-- TAB 3: EXPERIENCE -->
-      {:else if activeTab === 'experience'}
-        <div class="section-grid">
-          <Card title="{$t.profile.tabExperience} ({profile.experiences.length})">
-            {#if profile.experiences.length === 0}
-              <p class="muted">{$t.ui.noExperienceYet}</p>
-            {:else}
+          {#if profile.education.length > 0}
+            <Card>
               <div class="record-list">
-                {#each profile.experiences as exp (exp.id)}
+                {#each profile.education as edu (edu.id)}
                   <div class="record-row">
                     <div>
-                      <strong>{exp.title}</strong>
-                      <p class="muted">{exp.organization}{exp.location ? ` · ${exp.location}` : ''}</p>
+                      <strong>
+                        {edu.degree ? `${edu.degree} · ` : ''}{edu.fieldOfStudy}
+                      </strong>
+                      <p class="muted">{edu.institution}</p>
                       <small class="muted">
-                        {exp.type.replace(/_/g, ' ')}{exp.employmentType ? ` · ${exp.employmentType.replace(/_/g, ' ')}` : ''} · {exp.startYear ?? '—'} – {exp.currentlyWorkingHere
+                        {edu.qualificationLevel.replace(/_/g, ' ')} · {edu.startYear ?? '—'} – {edu.currentlyStudying
                           ? 'Present'
-                          : (exp.endYear ?? '—')}
+                          : (edu.endYear ?? '—')}
                       </small>
                     </div>
                     <div class="record-actions">
-                      <Button variant="outline" size="sm" onclick={() => startEditExperience(exp)}>
+                      <Button variant="outline" size="sm" onclick={() => startEditEducation(edu)}>
                         Edit
                       </Button>
-                      <Button variant="ghost" size="sm" onclick={() => removeExperience(exp.id)}>
+                      <Button variant="ghost" size="sm" onclick={() => removeEducation(edu.id)}>
                         {$t.ui.remove}
                       </Button>
                     </div>
                   </div>
                 {/each}
               </div>
-            {/if}
-          </Card>
+            </Card>
+          {/if}
+        </div>
 
+      <!-- TAB 3: EXPERIENCE -->
+      {:else if activeTab === 'experience'}
+        <div class="flex flex-col gap-5">
           <div id="exp-form-card">
             <Card
               title={editingExperienceId ? 'Edit Experience' : $t.ui.addExperienceBtn}
@@ -1316,19 +1769,76 @@
                 </div>
                 <Checkbox id="exp-curr" label={$t.forms.currentlyWorking} bind:checked={expCurrentlyWorking} />
                 <Input id="exp-url" label={$t.forms.projectOrgUrl} type="url" bind:value={expUrl} placeholder="https://..." />
-                <div class="form-footer gap-2">
-                  {#if editingExperienceId}
-                    <Button type="button" variant="outline" onclick={resetExperienceForm}>
-                      Cancel Edit
+                <div
+                  id="profile-save-experience"
+                  class="flex flex-wrap items-center justify-between gap-3 pt-2 {highlightSaveInstruction && isExperienceDirty
+                    ? 'rounded-xl bg-amber-50 p-2.5 ring-2 ring-amber-400'
+                    : ''}"
+                >
+                  <div class="flex flex-wrap items-center gap-2">
+                    <Button type="submit" variant="primary" loading={savingSection === 'experience'}>
+                      {editingExperienceId ? 'Update Experience' : $t.profile.saveChanges}
                     </Button>
-                  {/if}
-                  <Button type="submit" variant="primary" loading={savingSection === 'experience'}>
-                    {editingExperienceId ? 'Update Experience' : $t.profile.saveChanges}
-                  </Button>
+                    {#if editingExperienceId}
+                      <Button type="button" variant="outline" onclick={resetExperienceForm}>
+                        Cancel Edit
+                      </Button>
+                    {/if}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    {#if prevTabMeta}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onclick={() => requestTabNavigation(prevTabMeta.id)}
+                      >
+                        <Icon name="arrow-left" size={14} />
+                        <span>Previous</span>
+                      </Button>
+                    {/if}
+                    {#if nextTabMeta}
+                      <Button
+                        type="button"
+                        variant="primary"
+                        onclick={() => requestTabNavigation(nextTabMeta.id)}
+                      >
+                        <span>Next: {nextTabMeta.label}</span>
+                        <Icon name="arrow-right" size={14} />
+                      </Button>
+                    {/if}
+                  </div>
                 </div>
               </form>
             </Card>
           </div>
+
+          {#if profile.experiences.length > 0}
+            <Card>
+              <div class="record-list">
+                {#each profile.experiences as exp (exp.id)}
+                  <div class="record-row">
+                    <div>
+                      <strong>{exp.title}</strong>
+                      <p class="muted">{exp.organization}{exp.location ? ` · ${exp.location}` : ''}</p>
+                      <small class="muted">
+                        {exp.type.replace(/_/g, ' ')}{exp.employmentType ? ` · ${exp.employmentType.replace(/_/g, ' ')}` : ''} · {exp.startYear ?? '—'} – {exp.currentlyWorkingHere
+                          ? 'Present'
+                          : (exp.endYear ?? '—')}
+                      </small>
+                    </div>
+                    <div class="record-actions">
+                      <Button variant="outline" size="sm" onclick={() => startEditExperience(exp)}>
+                        Edit
+                      </Button>
+                      <Button variant="ghost" size="sm" onclick={() => removeExperience(exp.id)}>
+                        {$t.ui.remove}
+                      </Button>
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            </Card>
+          {/if}
         </div>
 
       <!-- TAB 4: EXPERTISE & 90-SKILL CHECKBOX MATRIX -->
@@ -1358,16 +1868,31 @@
                   placeholder="hardware, cad-design, manufacturing"
                 />
               </div>
-              <div class="form-footer">
+              <div
+                id="profile-save-expertise"
+                class="flex flex-wrap items-center justify-between gap-3 pt-2 {highlightSaveInstruction && isExpertiseDomainsDirty
+                  ? 'rounded-xl bg-amber-50 p-2.5 ring-2 ring-amber-400'
+                  : ''}"
+              >
                 <Button type="submit" variant="primary" loading={savingSection === 'expertise'}>
                   {$t.profile.saveChanges}
                 </Button>
+                {#if nextTabMeta}
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onclick={() => requestTabNavigation(nextTabMeta.id)}
+                  >
+                    <span>Next: {nextTabMeta.label}</span>
+                    <Icon name="arrow-right" size={14} />
+                  </Button>
+                {/if}
               </div>
             </form>
           </Card>
 
           <Card
-            title="{$t.portfolio.skills} ({selectedSkillKeys.length} selected)"
+            title={$t.portfolio.skills}
             subtitle="Select all skills that apply across all 9 categories — multiple selections allowed."
           >
             <div class="flex flex-col gap-4">
@@ -1390,23 +1915,15 @@
                   loading={savingSection === 'skills'}
                   onclick={() => void saveSelectedSkills()}
                 >
-                  Save Selected Skills ({selectedSkillKeys.length})
+                  Save Selected Skills
                 </Button>
               </div>
 
               <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {#each filteredSkillGroups as group (group.code)}
-                  {@const groupSelectedCount = group.skills.filter((s) =>
-                    selectedSkillKeys.includes(skillSelectionKey(group.code, s)),
-                  ).length}
                   <fieldset class="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
                     <legend class="px-1 text-xs font-extrabold tracking-wide text-[#1E1B4B]">
                       {group.label}
-                      {#if groupSelectedCount > 0}
-                        <span class="ml-1.5 rounded-full bg-[#6D4AFF] px-2 py-0.5 text-[10px] font-bold text-white">
-                          {groupSelectedCount}
-                        </span>
-                      {/if}
                     </legend>
                     <div class="flex flex-col gap-1.5">
                       {#each group.skills as skillName (skillSelectionKey(group.code, skillName))}
@@ -1432,15 +1949,42 @@
                 {/each}
               </div>
 
-              <div class="form-footer">
+              <div
+                id="profile-save-skills"
+                class="flex flex-wrap items-center justify-between gap-3 pt-2 {highlightSaveInstruction && isSkillsDirty
+                  ? 'rounded-xl bg-amber-50 p-2.5 ring-2 ring-amber-400'
+                  : ''}"
+              >
                 <Button
                   type="button"
                   variant="primary"
                   loading={savingSection === 'skills'}
                   onclick={() => void saveSelectedSkills()}
                 >
-                  Save Selected Skills ({selectedSkillKeys.length})
+                  Save Selected Skills
                 </Button>
+                <div class="flex flex-wrap items-center gap-2">
+                  {#if prevTabMeta}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onclick={() => requestTabNavigation(prevTabMeta.id)}
+                    >
+                      <Icon name="arrow-left" size={14} />
+                      <span>Previous</span>
+                    </Button>
+                  {/if}
+                  {#if nextTabMeta}
+                    <Button
+                      type="button"
+                      variant="primary"
+                      onclick={() => requestTabNavigation(nextTabMeta.id)}
+                    >
+                      <span>Next: {nextTabMeta.label}</span>
+                      <Icon name="arrow-right" size={14} />
+                    </Button>
+                  {/if}
+                </div>
               </div>
             </div>
           </Card>
@@ -1448,39 +1992,7 @@
 
       <!-- TAB 5: + ADDITIONAL INFORMATION (Awards, Achievements, Publications, Patents) -->
       {:else if activeTab === 'additional'}
-        <div class="section-grid">
-          <Card
-            title="Additional Information ({profile.additionalInfo?.length ?? 0})"
-            subtitle="Highlight your awards, achievements, publications, patents, or custom milestones."
-          >
-            {#if !profile.additionalInfo || profile.additionalInfo.length === 0}
-              <p class="muted">
-                No additional sections added yet. Use the form to add headings like Awards, Achievements, Publications, or Patents.
-              </p>
-            {:else}
-              <div class="record-list">
-                {#each profile.additionalInfo as item (item.id)}
-                  <div class="record-row">
-                    <div class="min-w-0 flex-1">
-                      <strong class="block text-sm font-bold text-[#1E1B4B]">{item.heading}</strong>
-                      <p class="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-600">
-                        {item.content}
-                      </p>
-                    </div>
-                    <div class="record-actions">
-                      <Button variant="outline" size="sm" onclick={() => startEditAdditionalInfo(item)}>
-                        Edit
-                      </Button>
-                      <Button variant="ghost" size="sm" onclick={() => removeAdditionalInfo(item.id)}>
-                        {$t.ui.remove}
-                      </Button>
-                    </div>
-                  </div>
-                {/each}
-              </div>
-            {/if}
-          </Card>
-
+        <div class="flex flex-col gap-5">
           <Card
             title={editingAdditionalInfoId ? 'Edit Section' : '+ Add Additional Information'}
             subtitle="Choose a preset heading or type your own heading."
@@ -1520,18 +2032,72 @@
                 required
               />
 
-              <div class="form-footer gap-2">
-                {#if editingAdditionalInfoId}
-                  <Button type="button" variant="outline" onclick={resetAdditionalInfoForm}>
-                    Cancel Edit
+              <div
+                id="profile-save-additional"
+                class="flex flex-wrap items-center justify-between gap-3 pt-2 {highlightSaveInstruction && isAdditionalDirty
+                  ? 'rounded-xl bg-amber-50 p-2.5 ring-2 ring-amber-400'
+                  : ''}"
+              >
+                <div class="flex flex-wrap items-center gap-2">
+                  <Button type="submit" variant="primary" loading={savingSection === 'additional'}>
+                    {editingAdditionalInfoId ? 'Update Section' : 'Add Section'}
                   </Button>
-                {/if}
-                <Button type="submit" variant="primary" loading={savingSection === 'additional'}>
-                  {editingAdditionalInfoId ? 'Update Section' : 'Add Section'}
-                </Button>
+                  {#if editingAdditionalInfoId}
+                    <Button type="button" variant="outline" onclick={resetAdditionalInfoForm}>
+                      Cancel Edit
+                    </Button>
+                  {/if}
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  {#if prevTabMeta}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onclick={() => requestTabNavigation(prevTabMeta.id)}
+                    >
+                      <Icon name="arrow-left" size={14} />
+                      <span>Previous</span>
+                    </Button>
+                  {/if}
+                  {#if nextTabMeta}
+                    <Button
+                      type="button"
+                      variant="primary"
+                      onclick={() => requestTabNavigation(nextTabMeta.id)}
+                    >
+                      <span>Next: {nextTabMeta.label}</span>
+                      <Icon name="arrow-right" size={14} />
+                    </Button>
+                  {/if}
+                </div>
               </div>
             </form>
           </Card>
+
+          {#if profile.additionalInfo && profile.additionalInfo.length > 0}
+            <Card>
+              <div class="record-list">
+                {#each profile.additionalInfo as item (item.id)}
+                  <div class="record-row">
+                    <div class="min-w-0 flex-1">
+                      <strong class="block text-sm font-bold text-[#1E1B4B]">{item.heading}</strong>
+                      <p class="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-600">
+                        {item.content}
+                      </p>
+                    </div>
+                    <div class="record-actions">
+                      <Button variant="outline" size="sm" onclick={() => startEditAdditionalInfo(item)}>
+                        Edit
+                      </Button>
+                      <Button variant="ghost" size="sm" onclick={() => removeAdditionalInfo(item.id)}>
+                        {$t.ui.remove}
+                      </Button>
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            </Card>
+          {/if}
         </div>
 
       <!-- TAB 6: ACTIVITY BADGES & ACHIEVEMENTS -->
@@ -1549,11 +2115,100 @@
           {:else}
             <p class="text-sm text-slate-500">Unable to load badges right now. Please refresh.</p>
           {/if}
+          {#if prevTabMeta}
+            <div class="mt-5 flex items-center justify-start border-t border-slate-100 pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onclick={() => requestTabNavigation(prevTabMeta.id)}
+              >
+                <Icon name="arrow-left" size={14} />
+                <span>Previous: {prevTabMeta.label}</span>
+              </Button>
+            </div>
+          {/if}
         </Card>
       {/if}
     </div>
   {/if}
 </main>
+
+{#if unsavedDialogTargetTab !== null && unsavedDialogTargetMeta}
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="profile-unsaved-dialog-title"
+    aria-describedby="profile-unsaved-dialog-desc"
+  >
+    <div
+      class="flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[#DDD6FE] bg-white shadow-2xl"
+    >
+      <div class="flex items-start justify-between gap-3 border-b border-[#EDE9FE] bg-[#FAF9FF] px-5 py-4">
+        <div class="flex items-center gap-3">
+          <span
+            class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"
+          >
+            <Icon name="alert-circle" size={20} />
+          </span>
+          <div>
+            <h3 id="profile-unsaved-dialog-title" class="text-base font-extrabold text-[#1E1B4B]">
+              Do you want to save your data?
+            </h3>
+            <p class="text-xs font-semibold text-slate-500">
+              Unsaved changes in {activeTabMeta.label}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick={handleUnsavedDismissOnly}
+          aria-label="Close dialog"
+          class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+        >
+          <Icon name="x" size={16} />
+        </button>
+      </div>
+
+      <div id="profile-unsaved-dialog-desc" class="flex flex-col gap-3 px-5 py-4 text-sm text-slate-700">
+        <p class="leading-relaxed">
+          You have made changes in <strong class="text-[#1E1B4B]">{activeTabMeta.label}</strong> that have not been saved yet.
+        </p>
+        <div
+          class="flex items-start gap-2.5 rounded-xl border border-[#C4B5FD] bg-[#F5F3FF] px-3.5 py-3 text-xs font-bold text-[#1E1B4B]"
+        >
+          <Icon name="save" size={16} class="mt-0.5 shrink-0 text-[#5B3DF5]" />
+          <span>
+            To save your data, stay on this section and click the <span class="text-[#5B3DF5] underline">Save</span> button before moving to the next step.
+          </span>
+        </div>
+        <p class="text-xs text-slate-500">
+          Click <strong class="text-[#1E1B4B]">Cancel</strong> to proceed to
+          <strong class="text-[#1E1B4B]">{unsavedDialogTargetMeta.label}</strong> without saving.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#EDE9FE] bg-[#FAF9FF] px-5 py-3.5">
+        <button
+          type="button"
+          onclick={handleUnsavedCancelAndProceed}
+          class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+        >
+          <span>Cancel</span>
+        </button>
+        <button
+          type="button"
+          onclick={handleUnsavedStayToSave}
+          class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#5B3DF5] via-[#6D4AFF] to-[#7C3AED] px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:brightness-105"
+        >
+          <Icon name="save" size={14} />
+          <span>Yes, Go to Save Button</span>
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
 
 <Footer />
 
@@ -1651,19 +2306,6 @@
     gap: 1rem;
   }
 
-  .section-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1.25rem;
-    align-items: start;
-  }
-
-  .form-footer {
-    display: flex;
-    justify-content: flex-end;
-    padding-top: 0.5rem;
-  }
-
   .record-list {
     display: flex;
     flex-direction: column;
@@ -1689,12 +2331,6 @@
     align-items: center;
     gap: 0.35rem;
     flex-shrink: 0;
-  }
-
-  @media (max-width: 900px) {
-    .section-grid {
-      grid-template-columns: 1fr;
-    }
   }
 
   @media (max-width: 640px) {

@@ -12,11 +12,14 @@
     tabs: readonly TabItem[];
     activeTab?: string;
     onchange?: (tabId: string) => void;
+    onBeforeChange?: (tabId: string) => boolean;
   }
 
-  let { tabs, activeTab = $bindable(''), onchange }: Props = $props();
+  let { tabs, activeTab = $bindable(''), onchange, onBeforeChange }: Props = $props();
 
   function selectTab(id: string): void {
+    if (id === activeTab) return;
+    if (onBeforeChange && !onBeforeChange(id)) return;
     activeTab = id;
     onchange?.(id);
   }

@@ -298,7 +298,7 @@ const EN: TranslationSchema = {
       },
       {
         tag: 'Industry & Faculty',
-        title: 'Industry & Faculty Advice',
+        title: 'Industry & Faculty Advices',
         subtitle:
           'Receive practical guidance, technical feedback, and innovation validation from experienced professionals and educators.',
       },

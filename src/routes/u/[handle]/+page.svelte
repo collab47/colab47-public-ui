@@ -63,7 +63,7 @@
   title={profile ? `${profile.name} (@${profile.handle})` : 'Innovator Portfolio'}
   description={profileSeoDescription}
   canonicalPath={`/u/${$page.params.handle ?? ''}`}
-  image={profile?.avatarUrl ?? '/images/carasoul-bg.png'}
+  image={profile?.coverImageUrl || profile?.avatarUrl || '/images/carasoul-bg.png'}
   imageAlt={profile ? `${profile.name} on Collab47` : 'Collab47 Portfolio'}
   type="profile"
   jsonLd={profileJsonLd}
@@ -81,35 +81,75 @@
     </div>
   {:else}
     <div class="public-profile__stack">
-      <Card surface="paper" padding="lg" elevated>
-        <div class="hero-card">
-          <Avatar name={profile.name} src={profile.avatarUrl} size="lg" />
-          <div class="hero-card__meta">
-            <div class="hero-card__top">
-              <h1>{profile.name}</h1>
-              {#if profile.roles && profile.roles.length > 0}
-                {#each profile.roles as role (role.roleId)}
-                  <Badge tone={role.isPrimary ? 'saffron' : 'neutral'}>
-                    {role.badgeLabel ?? role.roleName}
-                  </Badge>
-                {/each}
+      <section
+        class="overflow-hidden rounded-2xl border border-[#E8EAF6] bg-white shadow-[0_8px_30px_rgba(30,27,75,0.06)]"
+      >
+        <!-- Cover Image Banner -->
+        <div
+          class="relative h-44 w-full bg-gradient-to-r from-[#312E81] via-[#5B3DF5] to-[#9333EA] sm:h-56"
+        >
+          {#if profile.coverImageUrl}
+            <img
+              src={profile.coverImageUrl}
+              alt="{profile.name} cover banner"
+              class="h-full w-full object-cover"
+            />
+            <div
+              class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10"
+            ></div>
+          {:else}
+            <div
+              class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_25%,rgba(232,121,249,0.35),transparent_55%),radial-gradient(circle_at_85%_75%,rgba(129,140,248,0.4),transparent_55%)]"
+            ></div>
+          {/if}
+        </div>
+
+        <!-- Overlapping Avatar & Identity Info -->
+        <div class="px-5 pb-6 sm:px-7">
+          <div class="hero-card">
+            <div
+              class="relative -mt-12 h-24 w-24 shrink-0 overflow-hidden rounded-full bg-white ring-4 ring-white shadow-lg sm:-mt-16 sm:h-28 sm:w-28"
+            >
+              {#if profile.avatarUrl}
+                <img
+                  src={profile.avatarUrl}
+                  alt={profile.name}
+                  class="h-full w-full object-cover"
+                />
               {:else}
-                <Badge tone="saffron">{profile.accountType}</Badge>
-              {/if}
-              {#if profile.openToCollaborations}
-                <Badge tone="moss">{$t.portfolio.openToCollabs}</Badge>
+                <div class="flex h-full w-full items-center justify-center bg-[#EDE9FE]">
+                  <Avatar name={profile.name} src={null} size="lg" />
+                </div>
               {/if}
             </div>
-            <p class="handle">@{profile.handle}</p>
-            {#if profile.headline}
-              <p class="headline">{profile.headline}</p>
-            {/if}
-            <p class="submeta">
-              {[profile.college, profile.branch, profile.city].filter(Boolean).join(' · ')}
-            </p>
+
+            <div class="hero-card__meta pt-3">
+              <div class="hero-card__top">
+                <h1>{profile.name}</h1>
+                {#if profile.roles && profile.roles.length > 0}
+                  {#each profile.roles as role (role.roleId)}
+                    <Badge tone={role.isPrimary ? 'saffron' : 'neutral'}>
+                      {role.badgeLabel ?? role.roleName}
+                    </Badge>
+                  {/each}
+                {:else}
+                  <Badge tone="saffron">{profile.accountType}</Badge>
+                {/if}
+                {#if profile.openToCollaborations}
+                  <Badge tone="moss">{$t.portfolio.openToCollabs}</Badge>
+                {/if}
+              </div>
+              <p class="handle">@{profile.handle}</p>
+              {#if profile.headline}
+                <p class="headline">{profile.headline}</p>
+              {/if}
+              <p class="submeta">
+                {[profile.college, profile.branch, profile.city].filter(Boolean).join(' · ')}
+              </p>
+            </div>
           </div>
         </div>
-      </Card>
+      </section>
 
       {#if publicBadges && publicBadges.earnedCount > 0}
         <Card title="Badges &amp; Achievements" subtitle="Level {publicBadges.level} · {publicBadges.levelTitle} ({publicBadges.totalPoints} pts)">

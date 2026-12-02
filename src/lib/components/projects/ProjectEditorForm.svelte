@@ -185,6 +185,21 @@
   let formError = $state('');
   let hasAttemptedFinalSubmit = $state(false);
 
+  // Unsaved-changes tracking & confirmation dialog state
+  let savedStepSnapshots = $state<Record<StepNumber, string>>({
+    1: '',
+    2: '',
+    3: '',
+    4: '',
+    5: '',
+    6: '',
+    7: '',
+  });
+  let snapshotsInitialized = $state(false);
+  let unsavedDialogTargetStep = $state<StepNumber | null>(null);
+  let highlightSaveInstruction = $state(false);
+  let saveButtonEl = $state<HTMLButtonElement | null>(null);
+
   interface StepValidationFailure {
     step: StepNumber;
     title: string;
@@ -521,6 +536,98 @@
     additionalRemarks = sd.additionalInfo?.remarks ?? '';
   }
 
+  function getStepSnapshot(step: StepNumber): string {
+    switch (step) {
+      case 1:
+        return JSON.stringify({
+          title,
+          problemStatement,
+          solution,
+          keywords,
+          selectedDomains,
+          sponsors: sponsors.map((s) => ({ name: s.name, supportType: s.supportType })),
+          projectStatus,
+          coverPhotoUrl,
+          declarationAccepted,
+        });
+      case 2:
+        return JSON.stringify({
+          teamMembers: teamMembers.map((m) => ({
+            name: m.name,
+            affiliation: m.affiliation,
+            email: m.email ?? '',
+          })),
+          lookingForCollaborator,
+          collaboratorRequirements: collaboratorRequirements.map((r) => ({
+            domains: r.domains,
+            skills: r.skills,
+          })),
+        });
+      case 3:
+        return JSON.stringify({
+          projectNeedMedia,
+          projectNeedDescription,
+          preliminaryDesignMedia,
+          preliminaryDesignDescription,
+          detailedDesignMedia,
+          designStandards: designStandards.map((d) => ({
+            codeNumber: d.codeNumber,
+            codeName: d.codeName,
+          })),
+          bomRows: bomRows.map((b) => ({
+            item: b.item,
+            specification: b.specification,
+            quantity: b.quantity,
+          })),
+          detailedDesignDescription,
+        });
+      case 4:
+        return JSON.stringify({
+          manufacturingMedia,
+          manufacturingDescription,
+        });
+      case 5:
+        return JSON.stringify({
+          prototypeMedia,
+          prototypeDescription,
+        });
+      case 6:
+        return JSON.stringify({
+          publications,
+          patents,
+          awards,
+          additionalRemarks,
+        });
+      case 7:
+        return '';
+    }
+  }
+
+  function syncSavedSnapshots(): void {
+    savedStepSnapshots = {
+      1: getStepSnapshot(1),
+      2: getStepSnapshot(2),
+      3: getStepSnapshot(3),
+      4: getStepSnapshot(4),
+      5: getStepSnapshot(5),
+      6: getStepSnapshot(6),
+      7: '',
+    };
+    snapshotsInitialized = true;
+  }
+
+  const currentStepHasUnsavedChanges = $derived(
+    snapshotsInitialized &&
+      activeStep !== 7 &&
+      getStepSnapshot(activeStep) !== savedStepSnapshots[activeStep],
+  );
+
+  const unsavedDialogTargetMeta = $derived(
+    unsavedDialogTargetStep
+      ? (STEPS.find((s) => s.step === unsavedDialogTargetStep) ?? null)
+      : null,
+  );
+
   onMount(async () => {
     isBootstrapping = true;
     loadError = '';
@@ -537,6 +644,7 @@
         }
         populateFromProject(existing);
       }
+      syncSavedSnapshots();
     } catch (err) {
       loadError = formatApiError(err, 'Unable to load project editor.');
     } finally {
@@ -994,6 +1102,8 @@
         portfolioGeneratedAt = new Date().toISOString();
       }
       lastSavedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      syncSavedSnapshots();
+      highlightSaveInstruction = false;
 
       const invitesSent = await dispatchTeamEmailInvites(saved.id);
 
@@ -1046,13 +1156,45 @@
     }
   }
 
-  function selectStep(step: StepNumber): void {
+  function performStepNavigation(step: StepNumber): void {
     formError = '';
     activeStep = step;
+    unsavedDialogTargetStep = null;
+    highlightSaveInstruction = false;
     domainDropdownOpen = false;
     openCollabDomainId = null;
     openCollabSkillId = null;
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function selectStep(step: StepNumber): void {
+    if (step === activeStep) return;
+    if (currentStepHasUnsavedChanges) {
+      unsavedDialogTargetStep = step;
+      return;
+    }
+    performStepNavigation(step);
+  }
+
+  function handleUnsavedStayToSave(): void {
+    unsavedDialogTargetStep = null;
+    highlightSaveInstruction = true;
+    queueMicrotask(() => {
+      saveButtonEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      saveButtonEl?.focus();
+    });
+  }
+
+  function handleUnsavedCancelAndProceed(): void {
+    const target = unsavedDialogTargetStep;
+    unsavedDialogTargetStep = null;
+    if (target) {
+      performStepNavigation(target);
+    }
+  }
+
+  function handleUnsavedDismissOnly(): void {
+    unsavedDialogTargetStep = null;
   }
 
   async function copyPortfolioUrl(): Promise<void> {
@@ -1090,6 +1232,14 @@
     await copyPortfolioUrl();
   }
 </script>
+
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key === 'Escape' && unsavedDialogTargetStep !== null) {
+      handleUnsavedDismissOnly();
+    }
+  }}
+/>
 
 <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-5 sm:px-6 lg:px-8">
   <!-- Top Bar -->
@@ -1151,10 +1301,20 @@
       aria-label="Project creation steps 1 to 7"
       class="flex flex-col gap-3 rounded-2xl border border-[#E8EAF6] bg-white p-4 shadow-2xs"
     >
-      <div class="flex items-center justify-between text-xs">
-        <span class="font-extrabold text-[#1E1B4B]">
-          Step {activeStepMeta.index} of {STEPS.length} — {activeStepMeta.title}
-        </span>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-extrabold text-[#1E1B4B]">
+            Step {activeStepMeta.index} of {STEPS.length} — {activeStepMeta.title}
+          </span>
+          {#if currentStepHasUnsavedChanges}
+            <span
+              class="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800"
+            >
+              <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+              <span>Unsaved changes</span>
+            </span>
+          {/if}
+        </div>
         <span class="font-extrabold text-[#6D4AFF]">{progressPercent}%</span>
       </div>
 
@@ -1786,32 +1946,6 @@
             </div>
           </div>
 
-          <!-- Step 1 Footer Buttons (Save & Save & Display) -->
-          <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              disabled={isSaving}
-              onclick={() => persistProject({ publish: false, advanceAfterSave: true })}
-              class="inline-flex min-w-[160px] cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#5B3DF5] bg-white px-6 py-2.5 text-sm font-extrabold text-[#1E1B4B] shadow-2xs transition hover:bg-[#F5F3FF] disabled:opacity-60"
-            >
-              {#if isSaving}
-                <Spinner size="sm" />
-              {:else}
-                <Icon name="save" size={17} class="text-[#5B3DF5]" />
-              {/if}
-              <span>Save</span>
-            </button>
-            <button
-              type="button"
-              disabled={isSaving}
-              onclick={() => persistProject({ publish: true, navigateToDisplay: true })}
-              class="inline-flex min-w-[190px] cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#5B3DF5] via-[#6D4AFF] to-[#7C3AED] px-7 py-2.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(109,74,255,0.28)] transition hover:brightness-105 disabled:opacity-60"
-            >
-              <Icon name="eye" size={17} />
-              <span>Save &amp; Display</span>
-            </button>
-          </div>
-
         <!-- ================================================================ -->
         <!-- STEP 2: PROJECT TEAM (pc2.jpeg)                                   -->
         <!-- ================================================================ -->
@@ -2117,27 +2251,6 @@
             </div>
           </div>
 
-          <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              disabled={isSaving}
-              onclick={() => persistProject({ publish: false, advanceAfterSave: true })}
-              class="inline-flex min-w-[160px] cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#5B3DF5] bg-white px-6 py-2.5 text-sm font-extrabold text-[#1E1B4B] shadow-2xs transition hover:bg-[#F5F3FF] disabled:opacity-60"
-            >
-              <Icon name="save" size={17} class="text-[#5B3DF5]" />
-              <span>Save</span>
-            </button>
-            <button
-              type="button"
-              disabled={isSaving}
-              onclick={() => persistProject({ publish: true, navigateToDisplay: true })}
-              class="inline-flex min-w-[190px] cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#5B3DF5] via-[#6D4AFF] to-[#7C3AED] px-7 py-2.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(109,74,255,0.28)] transition hover:brightness-105 disabled:opacity-60"
-            >
-              <Icon name="monitor" size={17} />
-              <span>Save and Display</span>
-            </button>
-          </div>
-
         <!-- ================================================================ -->
         <!-- STEP 3: PROJECT DETAILS (pc3.jpeg)                                -->
         <!-- ================================================================ -->
@@ -2412,27 +2525,6 @@
             </div>
           </div>
 
-          <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              disabled={isSaving}
-              onclick={() => persistProject({ publish: false, advanceAfterSave: true })}
-              class="inline-flex min-w-[160px] cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#5B3DF5] bg-white px-6 py-2.5 text-sm font-extrabold text-[#1E1B4B] shadow-2xs transition hover:bg-[#F5F3FF] disabled:opacity-60"
-            >
-              <Icon name="save" size={17} class="text-[#5B3DF5]" />
-              <span>Save</span>
-            </button>
-            <button
-              type="button"
-              disabled={isSaving}
-              onclick={() => persistProject({ publish: true, navigateToDisplay: true })}
-              class="inline-flex min-w-[190px] cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#5B3DF5] via-[#6D4AFF] to-[#7C3AED] px-7 py-2.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(109,74,255,0.28)] transition hover:brightness-105 disabled:opacity-60"
-            >
-              <Icon name="save" size={17} />
-              <span>Save and Display</span>
-            </button>
-          </div>
-
         <!-- ================================================================ -->
         <!-- STEP 4: MANUFACTURING (pc4.jpeg)                                  -->
         <!-- ================================================================ -->
@@ -2479,27 +2571,6 @@
                   {manufacturingDescription.length} / 500 characters · Max 500 characters
                 </span>
               </div>
-            </div>
-
-            <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
-              <button
-                type="button"
-                disabled={isSaving}
-                onclick={() => persistProject({ publish: false, advanceAfterSave: true })}
-                class="inline-flex min-w-[160px] cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#5B3DF5] bg-white px-6 py-2.5 text-sm font-extrabold text-[#1E1B4B] shadow-2xs transition hover:bg-[#F5F3FF] disabled:opacity-60"
-              >
-                <Icon name="save" size={17} class="text-[#5B3DF5]" />
-                <span>Save</span>
-              </button>
-              <button
-                type="button"
-                disabled={isSaving}
-                onclick={() => persistProject({ publish: true, navigateToDisplay: true })}
-                class="inline-flex min-w-[190px] cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#5B3DF5] via-[#6D4AFF] to-[#7C3AED] px-7 py-2.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(109,74,255,0.28)] transition hover:brightness-105 disabled:opacity-60"
-              >
-                <Icon name="eye" size={17} />
-                <span>Save and Display</span>
-              </button>
             </div>
           </div>
 
@@ -2554,25 +2625,6 @@
                   {prototypeDescription.length} / 500 characters · Max 500 characters
                 </span>
               </div>
-            </div>
-
-            <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
-              <button
-                type="button"
-                disabled={isSaving}
-                onclick={() => persistProject({ publish: false, advanceAfterSave: true })}
-                class="inline-flex min-w-[160px] cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#5B3DF5] bg-white px-6 py-2.5 text-sm font-extrabold text-[#1E1B4B] shadow-2xs transition hover:bg-[#F5F3FF] disabled:opacity-60"
-              >
-                <span>Save</span>
-              </button>
-              <button
-                type="button"
-                disabled={isSaving}
-                onclick={() => persistProject({ publish: true, navigateToDisplay: true })}
-                class="inline-flex min-w-[190px] cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#5B3DF5] via-[#6D4AFF] to-[#7C3AED] px-7 py-2.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(109,74,255,0.28)] transition hover:brightness-105 disabled:opacity-60"
-              >
-                <span>Save and Display</span>
-              </button>
             </div>
           </div>
 
@@ -2763,27 +2815,6 @@
                   {additionalRemarks.length} / 500 characters · Max 500 characters
                 </span>
               </div>
-
-              <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onclick={() => persistProject({ publish: false, advanceAfterSave: true })}
-                  class="inline-flex min-w-[160px] cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#5B3DF5] bg-white px-6 py-2.5 text-sm font-extrabold text-[#1E1B4B] shadow-2xs transition hover:bg-[#F5F3FF] disabled:opacity-60"
-                >
-                  <Icon name="save" size={17} class="text-[#5B3DF5]" />
-                  <span>Save</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onclick={() => persistProject({ publish: true, navigateToDisplay: true })}
-                  class="inline-flex min-w-[190px] cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#5B3DF5] via-[#6D4AFF] to-[#7C3AED] px-7 py-2.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(109,74,255,0.28)] transition hover:brightness-105 disabled:opacity-60"
-                >
-                  <Icon name="save" size={17} />
-                  <span>Save and Display</span>
-                </button>
-              </div>
             </div>
           </div>
 
@@ -2949,33 +2980,85 @@
           </div>
         {/if}
 
-        <!-- Subtle Step Prev/Next Footer Navigation -->
-        <div class="mt-6 flex items-center justify-between border-t border-[#EDE9FE] pt-4 text-xs">
-          {#if activeStepMeta.index > 1}
-            {@const prev = STEPS[activeStepMeta.index - 2]!}
-            <button
-              type="button"
-              onclick={() => selectStep(prev.step)}
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E2E5F5] bg-[#FAF9FF] px-3.5 py-2 font-bold text-[#1E1B4B] transition hover:border-[#6D4AFF] hover:text-[#6D4AFF]"
+        <!-- Unified Stepper Save & Navigation Footer -->
+        <div class="mt-6 flex flex-col gap-3 border-t border-[#EDE9FE] pt-5">
+          {#if highlightSaveInstruction && currentStepHasUnsavedChanges}
+            <div
+              role="status"
+              class="flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 shadow-2xs"
             >
-              <Icon name="arrow-left" size={14} />
-              <span>Previous: {prev.shortLabel}</span>
-            </button>
-          {:else}
-            <span></span>
+              <Icon name="info" size={16} class="shrink-0 text-amber-600" />
+              <span>
+                Please click the <strong class="underline">Save</strong> button below to save your changes before moving to the next step.
+              </span>
+            </div>
           {/if}
 
-          {#if activeStepMeta.index < STEPS.length}
-            {@const next = STEPS[activeStepMeta.index]!}
-            <button
-              type="button"
-              onclick={() => selectStep(next.step)}
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] px-3.5 py-2 font-bold text-[#5B3DF5] transition hover:bg-[#EDE9FE]"
-            >
-              <span>Next: {next.shortLabel}</span>
-              <Icon name="arrow-right" size={14} />
-            </button>
-          {/if}
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <!-- Left: Save Actions (Steps 1–6) -->
+            <div class="flex flex-wrap items-center gap-2.5">
+              {#if activeStep !== 7}
+                <button
+                  bind:this={saveButtonEl}
+                  type="button"
+                  disabled={isSaving}
+                  onclick={() => persistProject({ publish: false, advanceAfterSave: false })}
+                  class="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-2 rounded-full border-2 px-5 py-2.5 text-sm font-extrabold shadow-2xs transition disabled:opacity-60 {highlightSaveInstruction && currentStepHasUnsavedChanges
+                    ? 'border-amber-500 bg-amber-50 text-amber-950 ring-4 ring-amber-400/60 hover:bg-amber-100'
+                    : 'border-[#5B3DF5] bg-white text-[#1E1B4B] hover:bg-[#F5F3FF]'}"
+                >
+                  {#if isSaving}
+                    <Spinner size="sm" />
+                  {:else}
+                    <Icon
+                      name="save"
+                      size={17}
+                      class={highlightSaveInstruction && currentStepHasUnsavedChanges
+                        ? 'text-amber-600'
+                        : 'text-[#5B3DF5]'}
+                    />
+                  {/if}
+                  <span>Save</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onclick={() => persistProject({ publish: true, navigateToDisplay: true })}
+                  class="inline-flex min-w-[172px] cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#5B3DF5] via-[#6D4AFF] to-[#7C3AED] px-6 py-2.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(109,74,255,0.28)] transition hover:brightness-105 disabled:opacity-60"
+                >
+                  <Icon name="eye" size={17} />
+                  <span>Save &amp; Display</span>
+                </button>
+              {/if}
+            </div>
+
+            <!-- Right: Navigation Buttons (Previous + Next always on far right) -->
+            <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+              {#if activeStepMeta.index > 1}
+                {@const prev = STEPS[activeStepMeta.index - 2]!}
+                <button
+                  type="button"
+                  onclick={() => selectStep(prev.step)}
+                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E2E5F5] bg-[#FAF9FF] px-3.5 py-2.5 text-xs font-bold text-[#1E1B4B] transition hover:border-[#6D4AFF] hover:text-[#6D4AFF]"
+                >
+                  <Icon name="arrow-left" size={14} />
+                  <span>Previous: {prev.shortLabel}</span>
+                </button>
+              {/if}
+
+              {#if activeStepMeta.index < STEPS.length}
+                {@const next = STEPS[activeStepMeta.index]!}
+                <button
+                  type="button"
+                  onclick={() => selectStep(next.step)}
+                  class="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#5B3DF5] bg-white px-5 py-2.5 text-sm font-extrabold text-[#1E1B4B] shadow-2xs transition hover:bg-[#F5F3FF]"
+                >
+                  <span>Next: {next.shortLabel}</span>
+                  <Icon name="arrow-right" size={16} class="text-[#5B3DF5]" />
+                </button>
+              {/if}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -2987,3 +3070,79 @@
     </section>
   {/if}
 </div>
+
+{#if unsavedDialogTargetStep !== null && unsavedDialogTargetMeta}
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="unsaved-step-dialog-title"
+    aria-describedby="unsaved-step-dialog-desc"
+  >
+    <div
+      class="flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[#DDD6FE] bg-white shadow-2xl"
+    >
+      <div class="flex items-start justify-between gap-3 border-b border-[#EDE9FE] bg-[#FAF9FF] px-5 py-4">
+        <div class="flex items-center gap-3">
+          <span
+            class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"
+          >
+            <Icon name="alert-circle" size={20} />
+          </span>
+          <div>
+            <h3 id="unsaved-step-dialog-title" class="text-base font-extrabold text-[#1E1B4B]">
+              Do you want to save your data?
+            </h3>
+            <p class="text-xs font-semibold text-slate-500">
+              Unsaved changes on {activeStepMeta.shortLabel}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick={handleUnsavedDismissOnly}
+          aria-label="Close dialog"
+          class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+        >
+          <Icon name="x" size={16} />
+        </button>
+      </div>
+
+      <div id="unsaved-step-dialog-desc" class="flex flex-col gap-3 px-5 py-4 text-sm text-slate-700">
+        <p class="leading-relaxed">
+          You have made changes in <strong class="text-[#1E1B4B]">{activeStepMeta.ribbonTitle}</strong> that have not been saved yet.
+        </p>
+        <div
+          class="flex items-start gap-2.5 rounded-xl border border-[#C4B5FD] bg-[#F5F3FF] px-3.5 py-3 text-xs font-bold text-[#1E1B4B]"
+        >
+          <Icon name="save" size={16} class="mt-0.5 shrink-0 text-[#5B3DF5]" />
+          <span>
+            To save your data, stay on this step and click the <span class="text-[#5B3DF5] underline">Save</span> button before moving to the next step.
+          </span>
+        </div>
+        <p class="text-xs text-slate-500">
+          Click <strong class="text-[#1E1B4B]">Cancel</strong> to proceed to
+          <strong class="text-[#1E1B4B]">{unsavedDialogTargetMeta.shortLabel}</strong> without saving.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#EDE9FE] bg-[#FAF9FF] px-5 py-3.5">
+        <button
+          type="button"
+          onclick={handleUnsavedCancelAndProceed}
+          class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+        >
+          <span>Cancel</span>
+        </button>
+        <button
+          type="button"
+          onclick={handleUnsavedStayToSave}
+          class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#5B3DF5] via-[#6D4AFF] to-[#7C3AED] px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:brightness-105"
+        >
+          <Icon name="save" size={14} />
+          <span>Yes, Go to Save Button</span>
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}

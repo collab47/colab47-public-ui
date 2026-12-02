@@ -126,7 +126,7 @@ test.describe('Collab47 7-Step Project Creation Stepper (Steps 1–7) & Public P
     expect([200, 201]).toContain(coverPresignRes.status());
     await expect(page.getByText('Cover photo attached')).toBeVisible();
 
-    // Accept Declaration & Save Step 1 (advances to Step 2)
+    // Accept Declaration & Save Step 1, then click Next to proceed to Step 2
     await page.getByLabel('I/We agree to the declaration.').check();
 
     const [createRes] = await Promise.all([
@@ -138,6 +138,8 @@ test.describe('Collab47 7-Step Project Creation Stepper (Steps 1–7) & Public P
     expect(createRes.status()).toBe(201);
     const createdProject = (await createRes.json()) as { id: string; shortId: string };
     expect(createdProject.shortId).toBeTruthy();
+
+    await page.getByRole('button', { name: /Next: Step 2: Team/i }).click();
 
     // ==================== STEP 2: PROJECT TEAM ====================
     await expect(page.getByRole('heading', { name: 'Step 2: Project Team' })).toBeVisible();
@@ -169,6 +171,8 @@ test.describe('Collab47 7-Step Project Creation Stepper (Steps 1–7) & Public P
     ]);
     expect(saveBRes.status()).toBe(200);
     expect(inviteRes.status()).toBe(201);
+
+    await page.getByRole('button', { name: /Next: Step 3: Details/i }).click();
 
     // ==================== STEP 3: PROJECT DETAILS ====================
     await expect(page.getByRole('heading', { name: 'Step 3: Project Details' })).toBeVisible();
@@ -211,6 +215,8 @@ test.describe('Collab47 7-Step Project Creation Stepper (Steps 1–7) & Public P
     ]);
     expect(saveCRes.status()).toBe(200);
 
+    await page.getByRole('button', { name: /Next: Step 4: Manufacturing/i }).click();
+
     // ==================== STEP 4: MANUFACTURING ====================
     await expect(page.getByRole('heading', { name: 'Step 4: Manufacturing' })).toBeVisible();
     await page
@@ -224,6 +230,8 @@ test.describe('Collab47 7-Step Project Creation Stepper (Steps 1–7) & Public P
       page.getByRole('button', { name: /^Save$/ }).click(),
     ]);
     expect(saveDRes.status()).toBe(200);
+
+    await page.getByRole('button', { name: /Next: Step 5: Prototype/i }).click();
 
     // ==================== STEP 5: PROTOTYPE ASSEMBLY & TESTING ====================
     await expect(
@@ -240,6 +248,8 @@ test.describe('Collab47 7-Step Project Creation Stepper (Steps 1–7) & Public P
       page.getByRole('button', { name: /^Save$/ }).click(),
     ]);
     expect(saveERes.status()).toBe(200);
+
+    await page.getByRole('button', { name: /Next: Step 6: Additional/i }).click();
 
     // ==================== STEP 6: ADDITIONAL INFORMATION ====================
     await expect(
@@ -268,6 +278,8 @@ test.describe('Collab47 7-Step Project Creation Stepper (Steps 1–7) & Public P
       page.getByRole('button', { name: /^Save$/ }).click(),
     ]);
     expect(saveFRes.status()).toBe(200);
+
+    await page.getByRole('button', { name: /Next: Step 7: Portfolio/i }).click();
 
     // ==================== STEP 7: PORTFOLIO ====================
     await expect(page.getByRole('heading', { name: 'Step 7: Portfolio' })).toBeVisible();
@@ -312,6 +324,72 @@ test.describe('Collab47 7-Step Project Creation Stepper (Steps 1–7) & Public P
     await expect(page.getByPlaceholder('Enter award details...').first()).toHaveValue(
       'Smart India Hardware Challenge — First Prize 2026',
     );
+
+    monitor.assertClean();
+  });
+
+  test('3. Prompts with a dialog on unsaved changes when clicking Next, guides to Save, and proceeds without saving on Cancel', async ({
+    page,
+  }) => {
+    await installMockCollab47Api(page);
+    const monitor = attachBrowserErrorMonitor(page);
+
+    let projectSaveRequests = 0;
+    page.on('request', (req) => {
+      if (
+        (req.method() === 'POST' && req.url().endsWith('/api/v1/projects')) ||
+        (req.method() === 'PATCH' && /\/api\/v1\/projects\/[^/]+$/.test(req.url()))
+      ) {
+        projectSaveRequests += 1;
+      }
+    });
+
+    await loginAsMockStudent(page);
+    await page.goto('/projects/new', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { name: 'Step 1: Project Identity' })).toBeVisible();
+
+    // Edit Step 1 without pressing Save, then click Next
+    await page.getByPlaceholder('Enter project title').fill('Unsaved Stepper Dialog Test Project');
+    await expect(page.getByText('Unsaved changes')).toBeVisible();
+    await page.getByRole('button', { name: /Next: Step 2: Team/i }).click();
+
+    // Pop-up dialog asks to save data and instructs user to click the Save button
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('Do you want to save your data?');
+    await expect(dialog).toContainText(/click the Save button/i);
+
+    // Clicking "Yes, Go to Save Button" closes dialog, stays on Step 1, and shows Save instruction
+    await dialog.getByRole('button', { name: /Yes, Go to Save Button/i }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Step 1: Project Identity' })).toBeVisible();
+    await expect(page.getByText(/Please click the Save button below to save your changes/i)).toBeVisible();
+    expect(projectSaveRequests).toBe(0);
+
+    // Clicking Next again without saving re-opens dialog; clicking Cancel does NOT save and proceeds to Step 2
+    await page.getByRole('button', { name: /Next: Step 2: Team/i }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: /^Cancel$/ }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Step 2: Project Team' })).toBeVisible();
+    expect(projectSaveRequests).toBe(0);
+
+    // Return to Step 1 (no changes on Step 2 -> no dialog), save Step 1, then Next proceeds with no dialog
+    await page.getByRole('button', { name: /Previous: Step 1: Identity/i }).click();
+    await expect(page.getByRole('heading', { name: 'Step 1: Project Identity' })).toBeVisible();
+
+    const [createRes] = await Promise.all([
+      page.waitForResponse(
+        (res) => res.request().method() === 'POST' && res.url().endsWith('/api/v1/projects'),
+      ),
+      page.getByRole('button', { name: /^Save$/ }).click(),
+    ]);
+    expect(createRes.status()).toBe(201);
+    expect(projectSaveRequests).toBe(1);
+
+    await page.getByRole('button', { name: /Next: Step 2: Team/i }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Step 2: Project Team' })).toBeVisible();
 
     monitor.assertClean();
   });
