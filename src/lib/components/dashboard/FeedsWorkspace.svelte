@@ -107,11 +107,9 @@
   let dislikedPostIds = $state<string[]>([]);
   let expandedBodyPostIds = $state<string[]>([]);
   let openPostMenuId = $state<string | null>(null);
-  let autoplayUpNext = $state(true);
   let showAllTrendingTags = $state(false);
   let suggestedPeopleVisibleCount = $state(5);
   let discoverPeople = $state<SuggestedPerson[]>([]);
-  let focusedPostId = $state<string | null>(null);
 
   $effect(() => {
     const trigger = $sidebarState.newProjectTrigger;
@@ -415,80 +413,7 @@
     }
   }
 
-  const orderedFeedPosts = $derived.by(() => {
-    const items = $liveDashboardState.feed;
-    if (!focusedPostId) return items;
-    const picked = items.find((p) => p.id === focusedPostId);
-    if (!picked) return items;
-    return [picked, ...items.filter((p) => p.id !== focusedPostId)];
-  });
-
-  interface UpNextItem {
-    id: string;
-    kind: 'post' | 'project';
-    title: string;
-    authorName: string;
-    viewsLabel: string;
-    timeLabel: string;
-    thumbnailUrl: string | null;
-    thumbnailKind: 'image' | 'video' | null;
-    badgeLabel: string;
-    href?: string;
-  }
-
-  const upNextQueue = $derived.by<UpNextItem[]>(() => {
-    const list: UpNextItem[] = [];
-    const leadId = orderedFeedPosts[0]?.id ?? null;
-
-    for (const post of orderedFeedPosts) {
-      if (orderedFeedPosts.length > 1 && post.id === leadId) continue;
-      const firstMedia = post.media[0] ?? null;
-      const isVideo = firstMedia?.kind === 'video';
-      list.push({
-        id: post.id,
-        kind: 'post',
-        title: post.projectTitle ?? (post.body.replace(/\s+/g, ' ').trim().slice(0, 68) || 'Research Update'),
-        authorName: post.authorName,
-        viewsLabel: `${formatCompactNumber(post.viewsCount || post.likesCount * 9 + 120)} views`,
-        timeLabel: formatLongRelativeTime(post.createdAt),
-        thumbnailUrl: firstMedia?.url ?? null,
-        thumbnailKind: firstMedia ? (isVideo ? 'video' : 'image') : null,
-        badgeLabel: isVideo ? 'Video' : post.media.length > 1 ? `1/${post.media.length}` : 'Post',
-      });
-      if (list.length >= 6) break;
-    }
-
-    if (list.length < 5) {
-      for (const proj of $dashboardState.projects) {
-        if (list.some((item) => item.id === proj.id)) continue;
-        const cover = getProjectCoverMedia(proj);
-        list.push({
-          id: proj.id,
-          kind: 'project',
-          title: proj.title,
-          authorName: proj.authorName,
-          viewsLabel: `${formatCompactNumber(Math.max(1, (proj.likesCount ?? 0) * 12 + 40))} views`,
-          timeLabel: proj.updatedLabel,
-          thumbnailUrl: cover?.url ?? null,
-          thumbnailKind: cover ? (cover.kind === 'video' ? 'video' : 'image') : null,
-          badgeLabel: cover?.kind === 'video' ? 'Video' : proj.sector.slice(0, 10),
-          href: `/projects/${proj.id}`,
-        });
-        if (list.length >= 6) break;
-      }
-    }
-
-    return list;
-  });
-
-  function handleSelectUpNext(item: UpNextItem): void {
-    if (item.kind === 'project' && item.href) {
-      void goto(item.href);
-      return;
-    }
-    focusedPostId = item.id;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
+  const orderedFeedPosts = $derived($liveDashboardState.feed);
 
   function formatEventBadge(iso: string): { month: string; day: string } {
     const d = new Date(iso);
@@ -1108,16 +1033,13 @@
         </section>
       {/if}
 
-      <!-- 3-Column Modern Feed Workspace (4 Columns Total with Left Sidebar) -->
+      <!-- 2-Column Modern Feed Workspace (Stretched Main Feed + Discovery Rail) -->
       <div
-        class="grid w-full grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_272px] xl:grid-cols-[minmax(0,1fr)_268px_276px] 2xl:grid-cols-[minmax(0,1fr)_286px_292px]"
+        class="grid w-full grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_272px] xl:grid-cols-[minmax(0,1fr)_286px] 2xl:grid-cols-[minmax(0,1fr)_300px]"
       >
         <!-- COLUMN 1: CENTER MAIN FEED -->
         <div id="workspace-feed" class="flex min-w-0 flex-col gap-4">
-          <!-- Top Google Horizontal Advertisement Banner (Before Feed List) -->
-          <GoogleAdHorizontal label="Google Ads · Sponsored" />
-
-          <!-- Top Feed Filter Pills (For You · Following · Trending · Latest) -->
+          <!-- Top Feed Filter Pills (For You · Following · Trending · Latest) Above Google Ads -->
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-1.5">
               {#if activeTab === 'saved'}
@@ -1175,6 +1097,9 @@
               {/if}
             </div>
           </div>
+
+          <!-- Top Google Horizontal Advertisement Banner (Below Filter Pills, Before Feed List) -->
+          <GoogleAdHorizontal label="Google Ads · Sponsored" />
 
           <!-- Collapsible Post Composer (Triggered from Navbar "+ Create" or Promo Banner) -->
           {#if showPostComposer}
@@ -1876,110 +1801,6 @@
           <!-- 5. Google Vertical Display Ad -->
           {#if $shouldShowAds}
             <GoogleAdVertical label="Google Ads · Sponsored" />
-          {/if}
-        </aside>
-
-        <!-- COLUMN 3: UP NEXT QUEUE RAIL (YouTube-Inspired Right Sidebar) -->
-        <aside class="flex min-w-0 flex-col gap-3 lg:col-span-2 xl:col-span-1" aria-label="Up next queue">
-          <div class="flex items-center justify-between px-0.5">
-            <h2 class="text-sm font-extrabold text-slate-900">Up Next</h2>
-            <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600">
-              <span>Autoplay</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={autoplayUpNext}
-                aria-label="Toggle Up Next autoplay"
-                onclick={() => (autoplayUpNext = !autoplayUpNext)}
-                class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors {autoplayUpNext
-                  ? 'bg-[#7C3AED]'
-                  : 'bg-slate-300'}"
-              >
-                <span
-                  class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform {autoplayUpNext
-                    ? 'translate-x-4.5'
-                    : 'translate-x-0.5'}"
-                ></span>
-              </button>
-            </label>
-          </div>
-
-          {#if upNextQueue.length === 0}
-            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 text-xs text-slate-500">
-              New projects and research videos from your network will appear here automatically.
-            </div>
-          {:else}
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1">
-              {#each upNextQueue as item, idx (item.id)}
-                <div
-                  class="group flex items-start gap-2.5 rounded-xl p-1.5 transition hover:bg-white hover:shadow-2xs"
-                >
-                  <button
-                    type="button"
-                    onclick={() => handleSelectUpNext(item)}
-                    class="relative h-[68px] w-[118px] shrink-0 cursor-pointer overflow-hidden rounded-xl bg-[#0D0A1D] p-0 text-left"
-                  >
-                    {#if item.thumbnailUrl}
-                      {#if item.thumbnailKind === 'video'}
-                        <!-- svelte-ignore a11y_media_has_caption -->
-                        <video
-                          src={item.thumbnailUrl}
-                          muted
-                          playsinline
-                          preload="metadata"
-                          class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                        ></video>
-                      {:else}
-                        <img
-                          src={item.thumbnailUrl}
-                          alt={item.title}
-                          loading="lazy"
-                          class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                        />
-                      {/if}
-                    {:else}
-                      <div
-                        class="flex h-full w-full items-center justify-center {idx % 3 === 0
-                          ? 'bg-gradient-to-br from-[#0F172A] via-[#1D4ED8] to-[#38BDF8]'
-                          : idx % 3 === 1
-                            ? 'bg-gradient-to-br from-[#1E1B4B] via-[#6D28D9] to-[#C084FC]'
-                            : 'bg-gradient-to-br from-[#090D16] via-[#4F46E5] to-[#EC4899]'}"
-                      >
-                        <Icon name="play" size={18} class="text-white/90" />
-                      </div>
-                    {/if}
-                    <span class="pointer-events-none absolute right-1.5 bottom-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                      {item.badgeLabel}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onclick={() => handleSelectUpNext(item)}
-                    class="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left"
-                  >
-                    <strong class="line-clamp-2 text-xs leading-snug font-extrabold text-slate-900 transition group-hover:text-[#6D28D9]">
-                      {item.title}
-                    </strong>
-                    <span class="mt-1 block truncate text-[11px] font-medium text-slate-500">
-                      {item.authorName}
-                    </span>
-                    <span class="block truncate text-[10px] font-medium text-slate-400">
-                      {item.viewsLabel} · {item.timeLabel}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    aria-label="Open item"
-                    onclick={() => handleSelectUpNext(item)}
-                    class="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                  >
-                    <Icon name="more-vertical" size={14} />
-                  </button>
-                </div>
-              {/each}
-            </div>
           {/if}
         </aside>
       </div>

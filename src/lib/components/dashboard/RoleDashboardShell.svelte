@@ -272,8 +272,8 @@
     onClick?: () => void;
   }
 
-  // 3 Merged KPI Stat Cards (6 metrics paired 2-per-card, backed by live API)
-  const mergedKpiCards = $derived.by((): Array<{ id: string; items: KpiMetricItem[] }> => {
+  // 6 Individual KPI Stat Cards (3 on Row 1, 3 on Row 2 — backed by live API)
+  const kpiCards = $derived.by((): KpiMetricItem[] => {
     const m = overview?.metrics;
     const projectsPosted = m?.projectsPosted ?? $dashboardState.projects.length;
     const followersCount = m?.followersCount ?? 0;
@@ -284,73 +284,58 @@
 
     return [
       {
-        id: 'projects-additional',
-        items: [
-          {
-            id: 'projects',
-            label: $t.ui.myProjects,
-            value: formatCompactNumber(projectsPosted),
-            delta: projectsPosted > 0 ? m?.projectsGrowthLabel ?? '+100%' : null,
-            icon: 'layers' as IconName,
-            iconBg: 'bg-[#F3EEFF] text-[#6D4AFF]',
-            href: '/projects',
-          },
-          {
-            id: 'additional',
-            label: 'Additional Info',
-            value: formatCompactNumber(additionalSectionsCount),
-            delta: null,
-            icon: 'award' as IconName,
-            iconBg: 'bg-[#EFF6FF] text-[#2563EB]',
-            href: '/profile?tab=additional',
-          },
-        ],
+        id: 'projects',
+        label: $t.ui.myProjects,
+        value: formatCompactNumber(projectsPosted),
+        delta: projectsPosted > 0 ? m?.projectsGrowthLabel ?? '+100%' : null,
+        icon: 'layers' as IconName,
+        iconBg: 'bg-[#F3EEFF] text-[#6D4AFF]',
+        href: '/projects',
       },
       {
-        id: 'followers-following',
-        items: [
-          {
-            id: 'followers',
-            label: $t.ui.followers,
-            value: formatCompactNumber(followersCount),
-            delta: followersCount > 0 ? m?.followersGrowthLabel ?? '+12%' : null,
-            icon: 'users' as IconName,
-            iconBg: 'bg-[#EEF2FF] text-[#4F46E5]',
-            onClick: () => (networkModalTab = 'followers'),
-          },
-          {
-            id: 'following',
-            label: $t.ui.following,
-            value: formatCompactNumber(followingCount),
-            delta: null,
-            icon: 'user' as IconName,
-            iconBg: 'bg-[#F0F4FF] text-[#3B82F6]',
-            onClick: () => (networkModalTab = 'following'),
-          },
-        ],
+        id: 'followers',
+        label: $t.ui.followers,
+        value: formatCompactNumber(followersCount),
+        delta: followersCount > 0 ? m?.followersGrowthLabel ?? '+12%' : null,
+        icon: 'users' as IconName,
+        iconBg: 'bg-[#EEF2FF] text-[#4F46E5]',
+        onClick: () => (networkModalTab = 'followers'),
       },
       {
-        id: 'views-likes',
-        items: [
-          {
-            id: 'views',
-            label: $t.ui.postViews,
-            value: formatCompactNumber(postViews),
-            delta: postViews > 0 ? m?.postViewsGrowthLabel ?? '+65%' : null,
-            icon: 'star' as IconName,
-            iconBg: 'bg-[#FFF7E6] text-[#F59E0B]',
-            onClick: () => setDashboardActiveTab('posts'),
-          },
-          {
-            id: 'likes',
-            label: $t.ui.likes,
-            value: formatCompactNumber(likesCount),
-            delta: null,
-            icon: 'heart' as IconName,
-            iconBg: 'bg-[#FFF0F6] text-[#EC4899]',
-            onClick: () => setDashboardActiveTab('posts'),
-          },
-        ],
+        id: 'following',
+        label: $t.ui.following,
+        value: formatCompactNumber(followingCount),
+        delta: null,
+        icon: 'user' as IconName,
+        iconBg: 'bg-[#F0F4FF] text-[#3B82F6]',
+        onClick: () => (networkModalTab = 'following'),
+      },
+      {
+        id: 'views',
+        label: $t.ui.postViews,
+        value: formatCompactNumber(postViews),
+        delta: postViews > 0 ? m?.postViewsGrowthLabel ?? '+65%' : null,
+        icon: 'star' as IconName,
+        iconBg: 'bg-[#FFF7E6] text-[#F59E0B]',
+        onClick: () => setDashboardActiveTab('posts'),
+      },
+      {
+        id: 'likes',
+        label: $t.ui.likes,
+        value: formatCompactNumber(likesCount),
+        delta: null,
+        icon: 'heart' as IconName,
+        iconBg: 'bg-[#FFF0F6] text-[#EC4899]',
+        onClick: () => setDashboardActiveTab('posts'),
+      },
+      {
+        id: 'additional',
+        label: 'Additional Info',
+        value: formatCompactNumber(additionalSectionsCount),
+        delta: null,
+        icon: 'award' as IconName,
+        iconBg: 'bg-[#EFF6FF] text-[#2563EB]',
+        href: '/profile?tab=additional',
       },
     ];
   });
@@ -1156,76 +1141,71 @@
         <!-- LEFT + CENTER MAIN WORKSPACE -->
         <div class="flex min-w-0 flex-col gap-4">
           {#if !isFeedMode}
-          <!-- 1. Three Merged KPI Stat Cards (2 metrics combined per card) -->
+          <!-- 1. Six KPI Stat Cards (First 3 in Row 1, Next 3 in Row 2) -->
           <section
             aria-label="Dashboard key metrics"
-            class="grid grid-cols-1 gap-3 md:grid-cols-3"
+            class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3"
           >
-            {#each mergedKpiCards as card, idx (card.id)}
-              <div
-                style="animation-delay: {idx * 55}ms;"
-                class="dash-enter grid grid-cols-2 divide-x divide-slate-100 overflow-hidden rounded-2xl border border-[#E8EAF6] bg-white shadow-[0_2px_10px_rgba(30,27,75,0.04)] transition duration-200 hover:border-[#C4B5FD] hover:shadow-[0_10px_24px_rgba(109,74,255,0.10)]"
-              >
-                {#each card.items as kpi (kpi.id)}
-                  {#if kpi.href}
-                    <a
-                      href={kpi.href}
-                      class="group flex min-w-0 flex-col justify-between gap-2 p-3.5 no-underline transition hover:bg-[#FAF9FF] hover:no-underline"
-                    >
-                      <div class="flex items-start gap-2.5">
-                        <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 {kpi.iconBg}">
-                          <Icon name={kpi.icon} size={17} />
-                        </span>
-                        <div class="min-w-0">
-                          <strong class="block text-lg leading-tight font-extrabold text-[#1E1B4B]">
-                            {kpi.value}
-                          </strong>
-                          <span class="block truncate text-[11px] font-medium text-slate-500">
-                            {kpi.label}
-                          </span>
-                        </div>
-                      </div>
-                      <div class="flex items-center justify-between text-[11px] font-bold">
-                        {#if kpi.delta}
-                          <span class="text-emerald-600">↑ {kpi.delta}</span>
-                        {:else}
-                          <span></span>
-                        {/if}
-                        <Icon name="external-link" size={12} class="text-[#6D4AFF]" />
-                      </div>
-                    </a>
+            {#each kpiCards as kpi, idx (kpi.id)}
+              {#if kpi.href}
+                <a
+                  href={kpi.href}
+                  style="animation-delay: {idx * 45}ms;"
+                  class="dash-enter group flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border border-[#E8EAF6] bg-white p-4 no-underline shadow-[0_2px_10px_rgba(30,27,75,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-[#C4B5FD] hover:bg-[#FAF9FF] hover:no-underline hover:shadow-[0_10px_24px_rgba(109,74,255,0.10)]"
+                >
+                  <div class="flex items-start gap-3">
+                    <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 {kpi.iconBg}">
+                      <Icon name={kpi.icon} size={18} />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <strong class="block text-xl leading-tight font-extrabold text-[#1E1B4B]">
+                        {kpi.value}
+                      </strong>
+                      <span class="block truncate text-xs font-medium text-slate-500">
+                        {kpi.label}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between text-[11px] font-bold">
+                    {#if kpi.delta}
+                      <span class="text-emerald-600">↑ {kpi.delta}</span>
+                    {:else}
+                      <span></span>
+                    {/if}
+                    <Icon name="external-link" size={12} class="text-[#6D4AFF]" />
+                  </div>
+                </a>
+              {:else}
+                <button
+                  type="button"
+                  onclick={() => kpi.onClick?.()}
+                  style="animation-delay: {idx * 45}ms;"
+                  class="dash-enter group flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border border-[#E8EAF6] bg-white p-4 text-left shadow-[0_2px_10px_rgba(30,27,75,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-[#C4B5FD] hover:shadow-[0_10px_24px_rgba(109,74,255,0.10)] {kpi.onClick
+                    ? 'cursor-pointer hover:bg-[#FAF9FF]'
+                    : 'cursor-default'}"
+                >
+                  <div class="flex items-start gap-3">
+                    <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 {kpi.iconBg}">
+                      <Icon name={kpi.icon} size={18} />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <strong class="block text-xl leading-tight font-extrabold text-[#1E1B4B]">
+                        {kpi.value}
+                      </strong>
+                      <span class="block truncate text-xs font-medium text-slate-500">
+                        {kpi.label}
+                      </span>
+                    </div>
+                  </div>
+                  {#if kpi.delta}
+                    <div class="text-right text-[11px] font-bold text-emerald-600">
+                      ↑ {kpi.delta}
+                    </div>
                   {:else}
-                    <button
-                      type="button"
-                      onclick={() => kpi.onClick?.()}
-                      class="group flex min-w-0 flex-col justify-between gap-2 p-3.5 text-left transition {kpi.onClick
-                        ? 'cursor-pointer hover:bg-[#FAF9FF]'
-                        : 'cursor-default'}"
-                    >
-                      <div class="flex items-start gap-2.5">
-                        <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 {kpi.iconBg}">
-                          <Icon name={kpi.icon} size={17} />
-                        </span>
-                        <div class="min-w-0">
-                          <strong class="block text-lg leading-tight font-extrabold text-[#1E1B4B]">
-                            {kpi.value}
-                          </strong>
-                          <span class="block truncate text-[11px] font-medium text-slate-500">
-                            {kpi.label}
-                          </span>
-                        </div>
-                      </div>
-                      {#if kpi.delta}
-                        <div class="text-right text-[11px] font-bold text-emerald-600">
-                          ↑ {kpi.delta}
-                        </div>
-                      {:else}
-                        <div class="h-4"></div>
-                      {/if}
-                    </button>
+                    <div class="h-4"></div>
                   {/if}
-                {/each}
-              </div>
+                </button>
+              {/if}
             {/each}
           </section>
           {/if}

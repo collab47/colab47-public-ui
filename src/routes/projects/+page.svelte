@@ -65,14 +65,6 @@
           Projects you created or joined as an accepted contributor
         </p>
       </div>
-
-      <a
-        href="/projects/new"
-        class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#6366F1] via-[#7C3AED] to-[#8B5CF6] px-4 py-2.5 text-xs font-bold text-white no-underline shadow-[0_6px_16px_rgba(109,74,255,0.28)] transition hover:brightness-105 hover:no-underline"
-      >
-        <Icon name="plus" size={15} />
-        <span>{$t.dashboard.addProject}</span>
-      </a>
     </div>
 
     <!-- Search & Status Filters -->
@@ -258,6 +250,24 @@
             </div>
           </article>
         {/each}
+
+        <!-- Add Project Box (Occupies Remaining 50% Slot in 2-Column Grid) -->
+        <a
+          href="/projects/new"
+          class="group flex h-full min-h-[280px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[#C4B5FD] bg-white/85 p-8 text-center no-underline shadow-[0_2px_10px_rgba(30,27,75,0.03)] transition duration-200 hover:-translate-y-0.5 hover:border-[#6D4AFF] hover:bg-[#FAF9FF] hover:no-underline hover:shadow-[0_12px_28px_rgba(109,74,255,0.10)]"
+        >
+          <span class="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-r from-[#6366F1] via-[#7C3AED] to-[#8B5CF6] text-white shadow-[0_6px_16px_rgba(109,74,255,0.28)] transition-transform duration-200 group-hover:scale-105">
+            <Icon name="plus" size={24} />
+          </span>
+          <div>
+            <span class="block text-base font-bold text-[#1E1B4B] transition group-hover:text-[#6D4AFF]">
+              + {$t.dashboard.addProject}
+            </span>
+            <span class="mt-1 block max-w-xs text-xs font-medium text-slate-500">
+              Start a new project with STEM details, cover media, and contributor invitations
+            </span>
+          </div>
+        </a>
       </div>
     {/if}
   </div>
