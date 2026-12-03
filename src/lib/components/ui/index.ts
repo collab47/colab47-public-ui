@@ -1,4 +1,3 @@
-export { default as AdUnit } from './AdUnit.svelte';
 export { default as Alert } from './Alert.svelte';
 export { default as AuthShell } from './AuthShell.svelte';
 export { default as Avatar } from './Avatar.svelte';
@@ -15,7 +14,7 @@ export { default as ChipGroup } from './ChipGroup.svelte';
 export { default as CountryCodePhoneInput } from './CountryCodePhoneInput.svelte';
 export { default as Divider } from './Divider.svelte';
 export { default as Footer } from './Footer.svelte';
-export { default as GoogleAdSlot } from './GoogleAdSlot.svelte';
+export { GoogleAdHorizontal, GoogleAdVertical } from '../ads';
 export { default as HeroCarousel } from './HeroCarousel.svelte';
 export type { HeroCarouselSlide, HeroSlideStat } from './HeroCarousel.svelte';
 export { default as Icon } from './Icon.svelte';

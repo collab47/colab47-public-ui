@@ -67,7 +67,8 @@
     BadgesShowcase,
     Button,
     Card,
-    GoogleAdSlot,
+    GoogleAdHorizontal,
+    GoogleAdVertical,
     Icon,
     Input,
     ProgressBar,
@@ -1113,12 +1114,8 @@
       >
         <!-- COLUMN 1: CENTER MAIN FEED -->
         <div id="workspace-feed" class="flex min-w-0 flex-col gap-4">
-          <!-- Top Google Advertisement Banner (Before Feed List) -->
-          <GoogleAdSlot
-            slot="feeds-top-banner"
-            variant="banner"
-            label="Google Ads · Sponsored"
-          />
+          <!-- Top Google Horizontal Advertisement Banner (Before Feed List) -->
+          <GoogleAdHorizontal label="Google Ads · Sponsored" />
 
           <!-- Top Feed Filter Pills (For You · Following · Trending · Latest) -->
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1876,13 +1873,9 @@
             </section>
           {/if}
 
-          <!-- 5. Google Display Ads -->
+          <!-- 5. Google Vertical Display Ad -->
           {#if $shouldShowAds}
-            <GoogleAdSlot
-              slot="dashboard-right-top"
-              variant="sidebar"
-              label="Google Ads · Sponsored"
-            />
+            <GoogleAdVertical label="Google Ads · Sponsored" />
           {/if}
         </aside>
 

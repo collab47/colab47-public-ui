@@ -5,7 +5,7 @@
   import {
     Avatar,
     Footer,
-    GoogleAdSlot,
+    GoogleAdHorizontal,
     HeroCarousel,
     type HeroCarouselSlide,
     Icon,
@@ -504,9 +504,9 @@
         </div>
       </div>
 
-      <!-- Google AdSense Banner -->
+      <!-- Google AdSense Horizontal Banner -->
       <div class="mt-8">
-        <GoogleAdSlot slot="home-bottom-banner" variant="banner" />
+        <GoogleAdHorizontal />
       </div>
     </div>
   </section>

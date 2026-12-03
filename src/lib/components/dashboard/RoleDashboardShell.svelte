@@ -66,7 +66,7 @@
     BadgesShowcase,
     Button,
     Card,
-    GoogleAdSlot,
+    GoogleAdVertical,
     Icon,
     Input,
     ProgressBar,
@@ -2741,13 +2741,9 @@
             </section>
           {/if}
 
-          <!-- 4. Google Display Ads -->
+          <!-- 4. Google Vertical Display Ad -->
           {#if $shouldShowAds}
-            <GoogleAdSlot
-              slot="dashboard-right-top"
-              variant="sidebar"
-              label="Google Ads · Sponsored"
-            />
+            <GoogleAdVertical label="Google Ads · Sponsored" />
           {/if}
         </aside>
       </div>
