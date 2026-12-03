@@ -132,8 +132,8 @@
         </a>
       </div>
     {:else}
-      <!-- YouTube 3-Column Thumbnail Grid × Instagram Engagement Strip -->
-      <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <!-- 2-Column Project Grid (50% width each per row) -->
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
         {#each filteredProjects as project (project.id)}
           {@const coverMedia = getProjectCoverMedia(project)}
           {@const isAuthor =
@@ -199,7 +199,7 @@
                 <div class="min-w-0 flex-1">
                   <a
                     href={`/projects/${project.id}`}
-                    class="line-clamp-2 text-[15px] leading-snug font-extrabold text-[#1E1B4B] no-underline transition hover:text-[#6D4AFF] hover:no-underline"
+                    class="line-clamp-2 text-base leading-snug font-bold text-[#1E1B4B] no-underline transition hover:text-[#6D4AFF] hover:no-underline"
                   >
                     {project.title}
                   </a>

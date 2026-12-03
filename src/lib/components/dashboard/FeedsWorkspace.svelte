@@ -1113,6 +1113,13 @@
       >
         <!-- COLUMN 1: CENTER MAIN FEED -->
         <div id="workspace-feed" class="flex min-w-0 flex-col gap-4">
+          <!-- Top Google Advertisement Banner (Before Feed List) -->
+          <GoogleAdSlot
+            slot="feeds-top-banner"
+            variant="banner"
+            label="Google Ads · Sponsored"
+          />
+
           <!-- Top Feed Filter Pills (For You · Following · Trending · Latest) -->
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-1.5">

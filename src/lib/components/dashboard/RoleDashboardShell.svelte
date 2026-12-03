@@ -54,7 +54,7 @@
     type ProjectMediaKind,
     type ProjectStatus,
   } from '$lib/stores';
-  import ActivityDonutChart from './ActivityDonutChart.svelte';
+  import WeeklyProgressionBarChart from './WeeklyProgressionBarChart.svelte';
   import InviteContributorModal from './InviteContributorModal.svelte';
   import MediaGalleryGrid from './MediaGalleryGrid.svelte';
   import NetworkModal from './NetworkModal.svelte';
@@ -261,8 +261,19 @@
   const detectedLng = $derived($geoState.longitude ?? fullProfile?.longitude ?? null);
   const detectedCoordsLabel = $derived(formatCoordinates(detectedLat, detectedLng));
 
-  // 6 KPI Metric Cards (exact layout & colors from student-dashboard.png, backed by live API)
-  const kpiCards = $derived.by(() => {
+  interface KpiMetricItem {
+    id: string;
+    label: string;
+    value: string;
+    delta: string | null;
+    icon: IconName;
+    iconBg: string;
+    href?: string;
+    onClick?: () => void;
+  }
+
+  // 3 Merged KPI Stat Cards (6 metrics paired 2-per-card, backed by live API)
+  const mergedKpiCards = $derived.by((): Array<{ id: string; items: KpiMetricItem[] }> => {
     const m = overview?.metrics;
     const projectsPosted = m?.projectsPosted ?? $dashboardState.projects.length;
     const followersCount = m?.followersCount ?? 0;
@@ -273,58 +284,73 @@
 
     return [
       {
-        id: 'projects',
-        label: $t.ui.myProjects,
-        value: formatCompactNumber(projectsPosted),
-        delta: projectsPosted > 0 ? m?.projectsGrowthLabel ?? '+100%' : null,
-        icon: 'layers' as IconName,
-        iconBg: 'bg-[#F3EEFF] text-[#6D4AFF]',
-        href: '/projects',
+        id: 'projects-additional',
+        items: [
+          {
+            id: 'projects',
+            label: $t.ui.myProjects,
+            value: formatCompactNumber(projectsPosted),
+            delta: projectsPosted > 0 ? m?.projectsGrowthLabel ?? '+100%' : null,
+            icon: 'layers' as IconName,
+            iconBg: 'bg-[#F3EEFF] text-[#6D4AFF]',
+            href: '/projects',
+          },
+          {
+            id: 'additional',
+            label: 'Additional Info',
+            value: formatCompactNumber(additionalSectionsCount),
+            delta: null,
+            icon: 'award' as IconName,
+            iconBg: 'bg-[#EFF6FF] text-[#2563EB]',
+            href: '/profile?tab=additional',
+          },
+        ],
       },
       {
-        id: 'followers',
-        label: $t.ui.followers,
-        value: formatCompactNumber(followersCount),
-        delta: followersCount > 0 ? m?.followersGrowthLabel ?? '+12%' : null,
-        icon: 'users' as IconName,
-        iconBg: 'bg-[#EEF2FF] text-[#4F46E5]',
-        onClick: () => (networkModalTab = 'followers'),
+        id: 'followers-following',
+        items: [
+          {
+            id: 'followers',
+            label: $t.ui.followers,
+            value: formatCompactNumber(followersCount),
+            delta: followersCount > 0 ? m?.followersGrowthLabel ?? '+12%' : null,
+            icon: 'users' as IconName,
+            iconBg: 'bg-[#EEF2FF] text-[#4F46E5]',
+            onClick: () => (networkModalTab = 'followers'),
+          },
+          {
+            id: 'following',
+            label: $t.ui.following,
+            value: formatCompactNumber(followingCount),
+            delta: null,
+            icon: 'user' as IconName,
+            iconBg: 'bg-[#F0F4FF] text-[#3B82F6]',
+            onClick: () => (networkModalTab = 'following'),
+          },
+        ],
       },
       {
-        id: 'following',
-        label: $t.ui.following,
-        value: formatCompactNumber(followingCount),
-        delta: null,
-        icon: 'user' as IconName,
-        iconBg: 'bg-[#F0F4FF] text-[#3B82F6]',
-        onClick: () => (networkModalTab = 'following'),
-      },
-      {
-        id: 'views',
-        label: $t.ui.postViews,
-        value: formatCompactNumber(postViews),
-        delta: postViews > 0 ? m?.postViewsGrowthLabel ?? '+65%' : null,
-        icon: 'star' as IconName,
-        iconBg: 'bg-[#FFF7E6] text-[#F59E0B]',
-        onClick: () => setDashboardActiveTab('posts'),
-      },
-      {
-        id: 'likes',
-        label: $t.ui.likes,
-        value: formatCompactNumber(likesCount),
-        delta: null,
-        icon: 'heart' as IconName,
-        iconBg: 'bg-[#FFF0F6] text-[#EC4899]',
-        onClick: () => setDashboardActiveTab('posts'),
-      },
-      {
-        id: 'additional',
-        label: 'Additional Info',
-        value: formatCompactNumber(additionalSectionsCount),
-        delta: null,
-        icon: 'award' as IconName,
-        iconBg: 'bg-[#EFF6FF] text-[#2563EB]',
-        href: '/profile?tab=additional',
+        id: 'views-likes',
+        items: [
+          {
+            id: 'views',
+            label: $t.ui.postViews,
+            value: formatCompactNumber(postViews),
+            delta: postViews > 0 ? m?.postViewsGrowthLabel ?? '+65%' : null,
+            icon: 'star' as IconName,
+            iconBg: 'bg-[#FFF7E6] text-[#F59E0B]',
+            onClick: () => setDashboardActiveTab('posts'),
+          },
+          {
+            id: 'likes',
+            label: $t.ui.likes,
+            value: formatCompactNumber(likesCount),
+            delta: null,
+            icon: 'heart' as IconName,
+            iconBg: 'bg-[#FFF0F6] text-[#EC4899]',
+            onClick: () => setDashboardActiveTab('posts'),
+          },
+        ],
       },
     ];
   });
@@ -1130,170 +1156,109 @@
         <!-- LEFT + CENTER MAIN WORKSPACE -->
         <div class="flex min-w-0 flex-col gap-4">
           {#if !isFeedMode}
-          <!-- 1. Hero Banner (Unified for Every Public Role) -->
-          <section class="hero-banner relative overflow-hidden rounded-3xl p-5 text-white shadow-[0_14px_34px_rgba(55,41,138,0.22)] sm:p-6">
-            <div class="pointer-events-none absolute -top-14 -right-10 h-52 w-52 rounded-full bg-[#A855F7]/25 blur-2xl" aria-hidden="true"></div>
-            <div class="pointer-events-none absolute -bottom-16 left-1/3 h-44 w-44 rounded-full bg-[#38BDF8]/15 blur-2xl" aria-hidden="true"></div>
-
-            <div class="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div class="min-w-0 max-w-2xl">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-xs">
-                    <Icon name={roleConfig.icon} size={13} />
-                    <span>{roleConfig.badgeLabel}</span>
-                  </span>
-                  {#if detectedCountry}
-                    <span class="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-purple-100 backdrop-blur-xs">
-                      <span>{countryCodeToFlag(detectedCountryCode)} {detectedCountry}</span>
-                      {#if detectedCoordsLabel}
-                        <span class="opacity-75">· {detectedCoordsLabel}</span>
-                      {/if}
-                    </span>
-                  {/if}
-                </div>
-
-                <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-                  Build &bull; Share &bull; Collaborate
-                </h1>
-                <p class="mt-1.5 text-xs leading-relaxed text-purple-100/90 sm:text-sm">
-                  {roleConfig.subtitle}
-                </p>
-
-                <div class="mt-4 flex flex-wrap items-center gap-2.5">
-                  <a
-                    href="/projects/new"
-                    class="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-extrabold text-[#37298A] no-underline shadow-sm transition hover:bg-purple-50 hover:no-underline"
-                  >
-                    <Icon name="plus" size={14} />
-                    <span>Create New Project</span>
-                  </a>
-                  <button
-                    type="button"
-                    onclick={() => (showPostComposer = !showPostComposer)}
-                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-white/12 px-4 py-2 text-xs font-bold text-white backdrop-blur-xs transition hover:bg-white/20"
-                  >
-                    <Icon name="send" size={13} />
-                    <span>Share Post</span>
-                  </button>
-                  <a
-                    href="/feeds"
-                    class="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/12 px-4 py-2 text-xs font-bold text-white no-underline backdrop-blur-xs transition hover:bg-white/20 hover:no-underline"
-                  >
-                    <Icon name="message-square" size={13} />
-                    <span>Feeds ({$liveDashboardState.feed.length})</span>
-                  </a>
-                  {#if headerExtra}
-                    {@render headerExtra()}
-                  {/if}
-                </div>
-              </div>
-
-              <!-- Decorative Floating Cards (Desktop) -->
-              <div class="hidden shrink-0 items-center gap-3 xl:flex" aria-hidden="true">
-                <div class="dash-float-a flex h-16 w-20 items-center justify-center rounded-2xl border border-white/20 bg-white/12 backdrop-blur-md">
-                  <Icon name="cpu" size={24} class="text-cyan-200" />
-                </div>
-                <div class="dash-float-b flex h-20 w-24 items-center justify-center rounded-2xl border border-white/25 bg-white/18 shadow-lg backdrop-blur-md">
-                  <Icon name="play" size={26} class="text-white" />
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- 2. Six Horizontal KPI Metric Cards (Dashboard Analytics View ONLY) -->
+          <!-- 1. Three Merged KPI Stat Cards (2 metrics combined per card) -->
           <section
             aria-label="Dashboard key metrics"
-            class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
+            class="grid grid-cols-1 gap-3 md:grid-cols-3"
           >
-            {#each kpiCards as kpi, idx (kpi.id)}
-              {#if kpi.href}
-                <a
-                  href={kpi.href}
-                  style="animation-delay: {idx * 55}ms;"
-                  class="dash-enter group flex flex-col justify-between gap-2 rounded-2xl border border-[#E8EAF6] bg-white p-3.5 no-underline shadow-[0_2px_10px_rgba(30,27,75,0.04)] transition duration-200 hover:-translate-y-1 hover:border-[#C4B5FD] hover:shadow-[0_10px_24px_rgba(109,74,255,0.12)] hover:no-underline"
-                >
-                  <div class="flex items-start gap-2.5">
-                    <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-110 {kpi.iconBg}">
-                      <Icon name={kpi.icon} size={17} />
-                    </span>
-                    <div class="min-w-0">
-                      <strong class="block text-lg leading-tight font-extrabold text-[#1E1B4B]">
-                        {kpi.value}
-                      </strong>
-                      <span class="block truncate text-[11px] font-medium text-slate-500">
-                        {kpi.label}
-                      </span>
-                    </div>
-                  </div>
-                  <div class="flex items-center justify-end text-[11px] font-bold text-[#6D4AFF]">
-                    <Icon name="external-link" size={12} />
-                  </div>
-                </a>
-              {:else}
-                <button
-                  type="button"
-                  onclick={() => kpi.onClick?.()}
-                  style="animation-delay: {idx * 55}ms;"
-                  class="dash-enter group flex flex-col justify-between gap-2 rounded-2xl border border-[#E8EAF6] bg-white p-3.5 text-left shadow-[0_2px_10px_rgba(30,27,75,0.04)] transition duration-200 {kpi.onClick
-                    ? 'cursor-pointer hover:-translate-y-1 hover:border-[#C4B5FD] hover:shadow-[0_10px_24px_rgba(109,74,255,0.12)]'
-                    : 'cursor-default'}"
-                >
-                  <div class="flex items-start gap-2.5">
-                    <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-110 {kpi.iconBg}">
-                      <Icon name={kpi.icon} size={17} />
-                    </span>
-                    <div class="min-w-0">
-                      <strong class="block text-lg leading-tight font-extrabold text-[#1E1B4B]">
-                        {kpi.value}
-                      </strong>
-                      <span class="block truncate text-[11px] font-medium text-slate-500">
-                        {kpi.label}
-                      </span>
-                    </div>
-                  </div>
-                  {#if kpi.delta}
-                    <div class="text-right text-[11px] font-bold text-emerald-600">
-                      ↑ {kpi.delta}
-                    </div>
+            {#each mergedKpiCards as card, idx (card.id)}
+              <div
+                style="animation-delay: {idx * 55}ms;"
+                class="dash-enter grid grid-cols-2 divide-x divide-slate-100 overflow-hidden rounded-2xl border border-[#E8EAF6] bg-white shadow-[0_2px_10px_rgba(30,27,75,0.04)] transition duration-200 hover:border-[#C4B5FD] hover:shadow-[0_10px_24px_rgba(109,74,255,0.10)]"
+              >
+                {#each card.items as kpi (kpi.id)}
+                  {#if kpi.href}
+                    <a
+                      href={kpi.href}
+                      class="group flex min-w-0 flex-col justify-between gap-2 p-3.5 no-underline transition hover:bg-[#FAF9FF] hover:no-underline"
+                    >
+                      <div class="flex items-start gap-2.5">
+                        <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 {kpi.iconBg}">
+                          <Icon name={kpi.icon} size={17} />
+                        </span>
+                        <div class="min-w-0">
+                          <strong class="block text-lg leading-tight font-extrabold text-[#1E1B4B]">
+                            {kpi.value}
+                          </strong>
+                          <span class="block truncate text-[11px] font-medium text-slate-500">
+                            {kpi.label}
+                          </span>
+                        </div>
+                      </div>
+                      <div class="flex items-center justify-between text-[11px] font-bold">
+                        {#if kpi.delta}
+                          <span class="text-emerald-600">↑ {kpi.delta}</span>
+                        {:else}
+                          <span></span>
+                        {/if}
+                        <Icon name="external-link" size={12} class="text-[#6D4AFF]" />
+                      </div>
+                    </a>
                   {:else}
-                    <div class="h-4"></div>
+                    <button
+                      type="button"
+                      onclick={() => kpi.onClick?.()}
+                      class="group flex min-w-0 flex-col justify-between gap-2 p-3.5 text-left transition {kpi.onClick
+                        ? 'cursor-pointer hover:bg-[#FAF9FF]'
+                        : 'cursor-default'}"
+                    >
+                      <div class="flex items-start gap-2.5">
+                        <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 {kpi.iconBg}">
+                          <Icon name={kpi.icon} size={17} />
+                        </span>
+                        <div class="min-w-0">
+                          <strong class="block text-lg leading-tight font-extrabold text-[#1E1B4B]">
+                            {kpi.value}
+                          </strong>
+                          <span class="block truncate text-[11px] font-medium text-slate-500">
+                            {kpi.label}
+                          </span>
+                        </div>
+                      </div>
+                      {#if kpi.delta}
+                        <div class="text-right text-[11px] font-bold text-emerald-600">
+                          ↑ {kpi.delta}
+                        </div>
+                      {:else}
+                        <div class="h-4"></div>
+                      {/if}
+                    </button>
                   {/if}
-                </button>
-              {/if}
+                {/each}
+              </div>
             {/each}
           </section>
           {/if}
 
-          <!-- 3. Responsive Body: Pure Single-Column Feed in Feed Mode vs 3-Column Analytics Grid in Dashboard Mode -->
+          <!-- 2. Responsive Body: Pure Single-Column Feed in Feed Mode vs 3-Column Analytics Grid in Dashboard Mode -->
           <div
             id="workspace-feed"
             class={isFeedMode
               ? 'flex w-full min-w-0 flex-col gap-4'
-              : 'grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_260px] 2xl:grid-cols-[240px_minmax(440px,1fr)_250px]'}
+              : 'grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_260px] 2xl:grid-cols-[268px_minmax(440px,1fr)_250px]'}
           >
             {#if !isFeedMode}
-            <!-- INNER COLUMN 1 (Dashboard Analytics ONLY): Your Activity Donut + Trending Tags + Following Communities -->
+            <!-- INNER COLUMN 1 (Dashboard Analytics ONLY): Your Progression Weekly Bar Chart + Trending Tags + Following Communities -->
             <div class="order-2 flex min-w-0 flex-col gap-4 2xl:order-1">
-              <!-- Your Activity Donut Chart -->
+              <!-- Your Progression Weekly Bar Chart -->
               <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.06)]">
                 <div class="mb-3 flex items-center gap-2">
-                  <Icon name="shield-check" size={17} class="shrink-0 text-slate-950" />
-                  <h2 class="truncate text-sm font-extrabold text-slate-950">{$t.ui.yourActivity}</h2>
+                  <Icon name="bar-chart-up" size={17} class="shrink-0 text-[#6D4AFF]" />
+                  <h2 class="truncate text-sm font-extrabold text-slate-950">Your Progression</h2>
                 </div>
-                <ActivityDonutChart
-                  totalProjects={overview?.activityBreakdown.totalProjects ?? $dashboardState.projects.length}
-                  codeCount={overview?.activityBreakdown.codeCount ?? $dashboardState.projects.length}
-                  mediaCount={overview?.activityBreakdown.mediaCount ?? $dashboardState.projects.reduce((acc, p) => acc + p.media.length, 0)}
-                  documentsCount={overview?.activityBreakdown.documentsCount ?? (($profileState.profile?.education.length ?? 0) + ($profileState.profile?.socialLinks.length ?? 0))}
-                  otherCount={overview?.activityBreakdown.otherCount ?? $liveDashboardState.feed.filter((f) => f.authorId === activeUser?.id).length}
+                <WeeklyProgressionBarChart
+                  weeklyProgression={overview?.weeklyProgression}
+                  fallbackProjects={overview?.activityBreakdown.totalProjects ?? $dashboardState.projects.length}
+                  fallbackPosts={$liveDashboardState.feed.filter((f) => f.authorId === activeUser?.id).length}
+                  fallbackMedia={overview?.activityBreakdown.mediaCount ?? $dashboardState.projects.reduce((acc, p) => acc + p.media.length, 0)}
                 />
               </section>
 
-              <!-- Trending Tags -->
-              <section class="rounded-2xl border border-[#E8EAF6] bg-white p-4 shadow-[0_2px_10px_rgba(30,27,75,0.04)]">
+              <!-- Trending Tags (Full-width items matching Feeds + View more button) -->
+              <section class="w-full rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
                 <div class="mb-3 flex items-center justify-between gap-2">
-                  <h2 class="flex items-center gap-1.5 text-sm font-extrabold text-[#1E1B4B]">
-                    <span>🔥</span>
+                  <h2 class="flex items-center gap-1.5 text-[13px] font-extrabold text-slate-900">
+                    <Icon name="flame" size={16} class="text-orange-500" />
                     <span>{$t.ui.trendingTags}</span>
                   </h2>
                   {#if $liveDashboardState.selectedTag}
@@ -1306,21 +1271,35 @@
                     </button>
                   {/if}
                 </div>
-                <div class="flex flex-wrap gap-1.5">
-                  {#each overview?.trendingTags ?? [] as item (item.tag)}
+                <div class="flex w-full flex-col gap-2">
+                  {#each visibleTrendingTags as item (item.tag)}
                     {@const isSelected = $liveDashboardState.selectedTag === item.tag}
                     <button
                       type="button"
                       onclick={() => void handleSelectTag(item.tag)}
-                      class="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition {isSelected
-                        ? 'bg-[#6D4AFF] text-white'
-                        : 'bg-[#F3F1FF] text-[#5B3DF5] hover:bg-[#E7E3FF]'}"
+                      class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-full border px-4 py-2 text-left text-xs font-semibold transition {isSelected
+                        ? 'border-[#7C3AED] bg-[#7C3AED] text-white shadow-2xs'
+                        : 'border-[#E6E0FF] bg-[#F8F6FF] text-[#4C2CE5] hover:border-[#C4B5FD] hover:bg-[#EFEAFF]'}"
                     >
-                      <span>#{item.tag}</span>
-                      <span class="text-[10px] opacity-70">{formatCompactNumber(item.count)}</span>
+                      <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug">
+                        #{item.tag}
+                      </span>
+                      <span class="inline-flex shrink-0 items-center gap-1 text-[10px] opacity-75">
+                        <span>{formatCompactNumber(item.count)}</span>
+                        <Icon name="arrow-up-right" size={13} />
+                      </span>
                     </button>
                   {/each}
                 </div>
+                {#if allTrendingTags.length > 5}
+                  <button
+                    type="button"
+                    onclick={() => (showAllTrendingTags = !showAllTrendingTags)}
+                    class="mt-3 flex w-full cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6E0FF] bg-[#FAF9FF] px-3 py-2 text-xs font-bold text-[#7C3AED] transition hover:border-[#C4B5FD] hover:bg-[#F3F1FF] hover:text-[#5B21B6]"
+                  >
+                    <span>{showAllTrendingTags ? 'Show less' : 'View more'}</span>
+                  </button>
+                {/if}
               </section>
 
               <!-- Following Communities (Real PostgreSQL Toggle) -->
@@ -1747,7 +1726,7 @@
                             <div class="min-w-0 flex-1">
                               <a
                                 href={`/projects/${project.id}`}
-                                class="line-clamp-2 text-[15px] leading-snug font-extrabold text-[#1E1B4B] no-underline transition hover:text-[#6D4AFF] hover:no-underline"
+                                class="line-clamp-2 text-base leading-snug font-bold text-[#1E1B4B] no-underline transition hover:text-[#6D4AFF] hover:no-underline"
                               >
                                 {project.title}
                               </a>
@@ -2616,10 +2595,10 @@
 
           {#if isFeedMode}
           <!-- Compact Trending Tags Widget (Desktop Feed Mode only) -->
-          <section class="rounded-2xl border border-[#E8EAF6] bg-white p-4 shadow-[0_2px_10px_rgba(30,27,75,0.04)]">
+          <section class="w-full rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
             <div class="mb-3 flex items-center justify-between gap-2">
-              <h2 class="flex items-center gap-1.5 text-sm font-extrabold text-[#1E1B4B]">
-                <span>🔥</span>
+              <h2 class="flex items-center gap-1.5 text-[13px] font-extrabold text-slate-900">
+                <Icon name="flame" size={16} class="text-orange-500" />
                 <span>{$t.ui.trendingTags}</span>
               </h2>
               {#if $liveDashboardState.selectedTag}
@@ -2632,21 +2611,35 @@
                 </button>
               {/if}
             </div>
-            <div class="flex flex-wrap gap-1.5">
-              {#each overview?.trendingTags ?? [] as item (item.tag)}
+            <div class="flex w-full flex-col gap-2">
+              {#each visibleTrendingTags as item (item.tag)}
                 {@const isSelected = $liveDashboardState.selectedTag === item.tag}
                 <button
                   type="button"
                   onclick={() => void handleSelectTag(item.tag)}
-                  class="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition {isSelected
-                    ? 'bg-[#6D4AFF] text-white'
-                    : 'bg-[#F3F1FF] text-[#5B3DF5] hover:bg-[#E7E3FF]'}"
+                  class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-full border px-4 py-2 text-left text-xs font-semibold transition {isSelected
+                    ? 'border-[#7C3AED] bg-[#7C3AED] text-white shadow-2xs'
+                    : 'border-[#E6E0FF] bg-[#F8F6FF] text-[#4C2CE5] hover:border-[#C4B5FD] hover:bg-[#EFEAFF]'}"
                 >
-                  <span>#{item.tag}</span>
-                  <span class="text-[10px] opacity-70">{formatCompactNumber(item.count)}</span>
+                  <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug">
+                    #{item.tag}
+                  </span>
+                  <span class="inline-flex shrink-0 items-center gap-1 text-[10px] opacity-75">
+                    <span>{formatCompactNumber(item.count)}</span>
+                    <Icon name="arrow-up-right" size={13} />
+                  </span>
                 </button>
               {/each}
             </div>
+            {#if allTrendingTags.length > 5}
+              <button
+                type="button"
+                onclick={() => (showAllTrendingTags = !showAllTrendingTags)}
+                class="mt-3 flex w-full cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6E0FF] bg-[#FAF9FF] px-3 py-2 text-xs font-bold text-[#7C3AED] transition hover:border-[#C4B5FD] hover:bg-[#F3F1FF] hover:text-[#5B21B6]"
+              >
+                <span>{showAllTrendingTags ? 'Show less' : 'View more'}</span>
+              </button>
+            {/if}
           </section>
           {/if}
 
@@ -2783,9 +2776,3 @@
     onClose={() => (networkModalTab = null)}
   />
 {/if}
-
-<style>
-  .hero-banner {
-    background: linear-gradient(115deg, #1a1744 0%, #37298a 52%, #6d4aff 100%);
-  }
-</style>

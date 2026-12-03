@@ -20,6 +20,15 @@ export interface ActivityBreakdown {
   otherCount: number;
 }
 
+export interface WeeklyProgressionPoint {
+  weekStart: string;
+  weekLabel: string;
+  projectsCount: number;
+  postsCount: number;
+  mediaCount: number;
+  totalCount: number;
+}
+
 export interface TrendingTag {
   tag: string;
   count: number;
@@ -90,6 +99,7 @@ export interface ShowcaseMediaItem {
 export interface DashboardOverview {
   metrics: DashboardMetrics;
   activityBreakdown: ActivityBreakdown;
+  weeklyProgression?: WeeklyProgressionPoint[];
   trendingTags: TrendingTag[];
   communities: CommunitySummary[];
   upcomingEvents: UpcomingEvent[];
