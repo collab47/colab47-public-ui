@@ -99,6 +99,17 @@ export const authApi = {
     });
   },
 
+  verifyResetOtp(payload: {
+    email: string;
+    otp: string;
+  }): Promise<{ verified: boolean; resetToken: string; message: string }> {
+    return apiRequest('/auth/verify-reset-otp', {
+      method: 'POST',
+      body: payload,
+      auth: false,
+    });
+  },
+
   resetPassword(payload: {
     token: string;
     newPassword: string;

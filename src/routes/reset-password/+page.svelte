@@ -10,6 +10,7 @@
   import { Alert, AuthShell, Button, Icon, PasswordInput } from '$ui';
 
   const token = $derived($page.url.searchParams.get('token')?.trim() ?? '');
+  const verifiedEmail = $derived($page.url.searchParams.get('email')?.trim() ?? '');
 
   let newPassword = $state('');
   let confirmPassword = $state('');
@@ -41,7 +42,7 @@
     touched = { newPassword: true, confirmPassword: true };
 
     if (!token) {
-      formError = 'Reset token is missing from the link. Please request a new password reset email.';
+      formError = 'OTP verification is required before resetting your password. Please request a new OTP.';
       return;
     }
 
@@ -88,9 +89,39 @@
 
 <AuthShell
   title="Set a new password"
-  subtitle="Choose a strong password to protect your Collab47 account."
+  subtitle={verifiedEmail
+    ? `OTP verified for ${verifiedEmail}. Choose and confirm your new password below.`
+    : 'Choose and confirm a strong password to protect your Collab47 account.'}
   heroTagline="Fresh Credentials, Same Verified Portfolio."
 >
+  <!-- 3-Step Recovery Progress Strip -->
+  <div class="mb-5 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-[11px] font-bold">
+    <span class="flex items-center gap-1.5 text-emerald-700">
+      <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-[10px] text-white">
+        ✓
+      </span>
+      <span>Email</span>
+    </span>
+    <span class="h-px flex-1 bg-emerald-200"></span>
+    <span class="flex items-center gap-1.5 text-emerald-700">
+      <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-[10px] text-white">
+        ✓
+      </span>
+      <span>OTP Verified</span>
+    </span>
+    <span class="h-px flex-1 bg-slate-200"></span>
+    <span class="flex items-center gap-1.5 {resetSuccess ? 'text-emerald-700' : 'text-[#6D28D9]'}">
+      <span
+        class="inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] {resetSuccess
+          ? 'bg-emerald-500 text-white'
+          : 'bg-[#7C3AED] text-white'}"
+      >
+        {resetSuccess ? '✓' : '3'}
+      </span>
+      <span>New Password</span>
+    </span>
+  </div>
+
   {#if resetSuccess}
     <div class="flex flex-col gap-4">
       <Alert tone="success" title="Password updated">
@@ -104,13 +135,13 @@
     </div>
   {:else if !token}
     <div class="flex flex-col gap-4">
-      <Alert tone="error" title="Invalid reset link">
-        This password reset link is missing a valid security token. Please request a fresh link.
+      <Alert tone="error" title="OTP verification required">
+        Please enter your email and verify the 6-digit OTP first before setting a new password.
       </Alert>
 
       <Button variant="primary" size="lg" fullWidth href="/forgot-password">
         <Icon name="mail" size={18} />
-        <span>Request New Reset Link</span>
+        <span>Go to Forgot Password</span>
       </Button>
     </div>
   {:else}
@@ -143,7 +174,7 @@
 
       <PasswordInput
         id="reset-confirm-password"
-        label="Confirm New Password"
+        label="Confirm Password"
         bind:value={confirmPassword}
         placeholder="Re-enter your new password"
         autocomplete="new-password"
@@ -171,9 +202,9 @@
   {/if}
 
   {#snippet footer()}
-    Need a new reset link?
+    Need a new OTP?
     <a href="/forgot-password" class="font-semibold text-logo-saffron hover:text-logo-green">
-      Request another email
+      Request another code
     </a>
   {/snippet}
 </AuthShell>

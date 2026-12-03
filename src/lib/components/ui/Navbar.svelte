@@ -76,45 +76,6 @@
     triggerNewPostComposer();
   }
 
-  function handleVoiceSearch(): void {
-    if (typeof window === 'undefined') return;
-    const SpeechRec =
-      (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
-        .SpeechRecognition ??
-      (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
-
-    if (!SpeechRec) {
-      headerSearchInputEl?.focus();
-      pushToast({
-        tone: 'info',
-        title: 'Voice search',
-        message: 'Type your query in the search bar (⌘K) — browser voice input is not available here.',
-      });
-      return;
-    }
-
-    try {
-      const rec = new SpeechRec() as {
-        lang: string;
-        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-        start: () => void;
-      };
-      rec.lang = 'en-IN';
-      rec.onresult = (e) => {
-        const transcript = e.results?.[0]?.[0]?.transcript ?? '';
-        if (transcript) {
-          setDashboardSearchQuery(transcript);
-          if ($page.url.pathname !== '/feeds' && !$page.url.pathname.startsWith('/dashboard')) {
-            void goto('/feeds');
-          }
-        }
-      };
-      rec.start();
-    } catch {
-      headerSearchInputEl?.focus();
-    }
-  }
-
   async function handleLogout(): Promise<void> {
     clearAuthSession();
     clearProfileState();
@@ -154,10 +115,10 @@
         <Wordmark size="md" tone="dark" href={userDashboardHref} />
       </div>
 
-      <!-- Center: Rounded Pill Search + ⌘K Badge + Voice Mic -->
+      <!-- Center: Rounded Pill Search + ⌘K Badge -->
       <form
         onsubmit={handleWorkspaceSearchSubmit}
-        class="mx-auto hidden max-w-xl flex-1 items-center gap-2 md:flex"
+        class="mx-auto hidden max-w-xl flex-1 items-center md:flex"
       >
         <div class="relative flex-1">
           <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400">
@@ -177,15 +138,6 @@
             ⌘ K
           </kbd>
         </div>
-        <button
-          type="button"
-          onclick={handleVoiceSearch}
-          title="Voice search"
-          aria-label="Voice search"
-          class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-700 transition hover:bg-slate-200"
-        >
-          <Icon name="mic" size={16} />
-        </button>
       </form>
 
       <!-- Right: + Create Pill, Notification Bell, @handle Dropdown -->
