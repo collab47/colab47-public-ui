@@ -112,10 +112,10 @@ export const ROLE_DASHBOARD_MAP: Record<AccountType, RoleDashboardDefinition> = 
     role: 'student',
     shortLabel: 'Student',
     badgeLabel: 'Student Workspace',
-    title: 'Student Innovation Dashboard',
+    title: 'Student Innovation Insights',
     subtitle:
       'Track your 5-step living workbench, share verified milestone proof, and land R&D opportunities.',
-    href: '/dashboard',
+    href: '/insights',
     icon: 'graduation-cap',
     primaryActionLabel: 'New Project',
     stats: (c) => [
@@ -154,10 +154,10 @@ export const ROLE_DASHBOARD_MAP: Record<AccountType, RoleDashboardDefinition> = 
     role: 'researcher',
     shortLabel: 'Researcher',
     badgeLabel: 'Researcher Workspace',
-    title: 'Research & Lab Collaboration Dashboard',
+    title: 'Research & Lab Collaboration Insights',
     subtitle:
       'Manage preprints, open datasets, and patent drafts while recruiting student co-researchers.',
-    href: '/dashboard',
+    href: '/insights',
     icon: 'flask',
     primaryActionLabel: 'Publish Study',
     stats: (c) => [
@@ -196,10 +196,10 @@ export const ROLE_DASHBOARD_MAP: Record<AccountType, RoleDashboardDefinition> = 
     role: 'faculty',
     shortLabel: 'Faculty',
     badgeLabel: 'Faculty & PI Workspace',
-    title: 'Faculty & Laboratory PI Dashboard',
+    title: 'Faculty & Laboratory PI Insights',
     subtitle:
       'Attest student deliverables, supervise capstone labs, and coordinate sponsored industry R&D.',
-    href: '/dashboard',
+    href: '/insights',
     icon: 'landmark',
     primaryActionLabel: 'New Lab Project',
     stats: (c) => [
@@ -238,10 +238,10 @@ export const ROLE_DASHBOARD_MAP: Record<AccountType, RoleDashboardDefinition> = 
     role: 'industry',
     shortLabel: 'Industry',
     badgeLabel: 'Industry & Startup Workspace',
-    title: 'Industry Innovation & Talent Dashboard',
+    title: 'Industry Innovation & Talent Insights',
     subtitle:
       'Post real-world R&D problem statements, inspect verified proof of work, and shortlist builders.',
-    href: '/dashboard',
+    href: '/insights',
     icon: 'rocket',
     primaryActionLabel: 'New R&D Brief',
     stats: (c) => [
@@ -280,10 +280,10 @@ export const ROLE_DASHBOARD_MAP: Record<AccountType, RoleDashboardDefinition> = 
     role: 'institution',
     shortLabel: 'Institution',
     badgeLabel: 'Government & Institution Workspace',
-    title: 'Institutional & National Mission Dashboard',
+    title: 'Institutional & National Mission Insights',
     subtitle:
       'Track campus & Viksit Bharat 2047 innovation missions, incubation cohorts, and grant pipelines.',
-    href: '/dashboard',
+    href: '/insights',
     icon: 'building',
     primaryActionLabel: 'New Campus Build',
     stats: (c) => [
@@ -322,10 +322,10 @@ export const ROLE_DASHBOARD_MAP: Record<AccountType, RoleDashboardDefinition> = 
     role: 'scientist',
     shortLabel: 'Scientist',
     badgeLabel: 'Scientist Workspace',
-    title: 'Applied Science & R&D Dashboard',
+    title: 'Applied Science & R&D Insights',
     subtitle:
       'Collaborate on experimental breakthroughs, open instrumentation, and translational R&D.',
-    href: '/dashboard',
+    href: '/insights',
     icon: 'cpu',
     primaryActionLabel: 'Publish Study',
     stats: (c) => [
@@ -364,10 +364,10 @@ export const ROLE_DASHBOARD_MAP: Record<AccountType, RoleDashboardDefinition> = 
     role: 'startup',
     shortLabel: 'Startup',
     badgeLabel: 'Startup Workspace',
-    title: 'Startup & Deep-Tech Builder Dashboard',
+    title: 'Startup & Deep-Tech Builder Insights',
     subtitle:
       'Recruit technical builders, post R&D challenges, and showcase product milestones.',
-    href: '/dashboard',
+    href: '/insights',
     icon: 'rocket',
     primaryActionLabel: 'Post Challenge',
     stats: (c) => [
@@ -406,10 +406,10 @@ export const ROLE_DASHBOARD_MAP: Record<AccountType, RoleDashboardDefinition> = 
     role: 'government',
     shortLabel: 'Government',
     badgeLabel: 'Government Workspace',
-    title: 'Government & National Missions Dashboard',
+    title: 'Government & National Missions Insights',
     subtitle:
       'Coordinate public R&D challenges, national innovation missions, and verified cohorts.',
-    href: '/dashboard',
+    href: '/insights',
     icon: 'building',
     primaryActionLabel: 'Launch Mission',
     stats: (c) => [
@@ -451,7 +451,7 @@ export const ROLE_DASHBOARD_MAP: Record<AccountType, RoleDashboardDefinition> = 
     title: 'Collab47 Innovation Workspace',
     subtitle:
       'Explore verified builds, collaborate with STEM teams, and share your domain expertise.',
-    href: '/dashboard',
+    href: '/insights',
     icon: 'sparkles',
     primaryActionLabel: 'Share Insight',
     stats: (c) => [
@@ -490,10 +490,10 @@ export const ROLE_DASHBOARD_MAP: Record<AccountType, RoleDashboardDefinition> = 
     role: 'mentor',
     shortLabel: 'Mentor',
     badgeLabel: 'Mentor & Advisor Workspace',
-    title: 'Mentor & Technical Advisory Dashboard',
+    title: 'Mentor & Technical Advisory Insights',
     subtitle:
       'Review student prototypes, accept mentorship requests, and guide high-potential innovation teams.',
-    href: '/dashboard',
+    href: '/insights',
     icon: 'award',
     primaryActionLabel: 'Share Insight',
     stats: (c) => [
@@ -532,10 +532,10 @@ export const ROLE_DASHBOARD_MAP: Record<AccountType, RoleDashboardDefinition> = 
     role: 'investor_vc',
     shortLabel: 'Investors / VC',
     badgeLabel: 'Investor & VC Workspace',
-    title: 'Investors & Venture Capital Dashboard',
+    title: 'Investors & Venture Capital Insights',
     subtitle:
       'Discover high-TRL prototypes, evaluate proof-of-work teams, and connect with deep-tech founders.',
-    href: '/dashboard',
+    href: '/insights',
     icon: 'trending-up',
     primaryActionLabel: 'Post Funding Call',
     stats: (c) => [
@@ -574,10 +574,10 @@ export const ROLE_DASHBOARD_MAP: Record<AccountType, RoleDashboardDefinition> = 
     role: 'incubator',
     shortLabel: 'Incubators / Accelerator',
     badgeLabel: 'Incubator & Accelerator Workspace',
-    title: 'Incubators & Accelerator Dashboard',
+    title: 'Incubators & Accelerator Insights',
     subtitle:
       'Scout student and startup cohorts, mentor early-stage hardware builds, and track cohort progression.',
-    href: '/dashboard',
+    href: '/insights',
     icon: 'building',
     primaryActionLabel: 'Launch Cohort Call',
     stats: (c) => [
@@ -621,6 +621,14 @@ export function resolveExternalDashboardRole(role: string | null | undefined): A
   return isExternalDashboardRole(role) ? role : 'student';
 }
 
+export function getHomePath(): string {
+  return '/home';
+}
+
+export function getInsightsPath(): string {
+  return '/insights';
+}
+
 export function getDashboardPath(_role?: string | null): string {
-  return '/dashboard';
+  return '/home';
 }

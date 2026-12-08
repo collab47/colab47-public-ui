@@ -88,7 +88,7 @@
           </span>
           <h1 class="text-2xl font-extrabold text-logo-saffron">{$t.verifyEmail.verifiedTitle}</h1>
           <p class="text-sm text-logo-green">{message}</p>
-          <Button variant="primary" fullWidth href={$isAuthenticated ? '/dashboard' : '/login'}>
+          <Button variant="primary" fullWidth href={$isAuthenticated ? '/home' : '/login'}>
             <span>{$isAuthenticated ? $t.verifyEmail.goToDashboard : $t.verifyEmail.signInToContinue}</span>
             <Icon name="arrow-right" size={16} />
           </Button>

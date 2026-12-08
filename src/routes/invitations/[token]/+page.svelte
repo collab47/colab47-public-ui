@@ -130,7 +130,7 @@
               : `This invitation is currently marked as ${invitation.status}.`}
           </Alert>
           <div class="flex justify-end">
-            <Button variant="primary" href="/dashboard">Go to Dashboard</Button>
+            <Button variant="primary" href="/home">Go to Home</Button>
           </div>
         {:else if $isAuthenticated}
           <div class="flex flex-wrap items-center justify-end gap-3 pt-2">

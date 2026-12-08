@@ -62,7 +62,7 @@
     isAuthenticated = false,
     userName = '',
     userAvatarUrl = undefined,
-    continueHref = '/dashboard',
+    continueHref = '/home',
     signUpLabel = 'Sign Up',
     signInLabel = 'Sign In',
     dpdpNote = '',

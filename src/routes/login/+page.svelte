@@ -36,7 +36,7 @@
     const nextParam = $page.url.searchParams.get('next');
     return nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')
       ? nextParam
-      : '/dashboard';
+      : '/home';
   });
 
   onMount(async () => {

@@ -224,7 +224,7 @@ export const SECTION_TRANSLATIONS: Record<Locale, LocaleSectionPatch> = {
       installFloaterTitle: 'Install Collab47 App',
       installFloaterDesc: 'Install this app on your device for instant launch and offline-ready access.',
       appUpdateReady: 'App update ready',
-      loadingDashboard: 'Loading dashboard, please wait...',
+      loadingDashboard: 'Loading workspace, please wait...',
     },
   },
 

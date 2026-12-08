@@ -4,7 +4,7 @@
   import { Footer, Icon, SeoHead } from '$ui';
 
   const dashboardHref = $derived(
-    $currentUser ? getDashboardPath($currentUser.accountType) : '/dashboard',
+    $currentUser ? getDashboardPath($currentUser.accountType) : '/home',
   );
 
   const careersJsonLd = {

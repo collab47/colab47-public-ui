@@ -75,7 +75,7 @@
             Track your free Quick &amp; Advanced project allowances, active annual packs, and receipts.
           </p>
         </div>
-        <Button variant="outline" href="/dashboard">
+        <Button variant="outline" href="/home">
           <Icon name="arrow-left" size={16} />
           <span>{$t.membership.backToDashboard}</span>
         </Button>

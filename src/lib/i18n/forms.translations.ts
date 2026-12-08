@@ -231,7 +231,7 @@ const EN_FORMS: FormLabelsSchema = {
   pinProject: 'Pin project to top of portfolio',
   confidentialityAck: 'I confirm this project does not disclose restricted or confidential third-party IP',
   saveChanges: 'Save Project Changes',
-  backToDashboard: 'Back to Dashboard',
+  backToDashboard: 'Back to Home',
   status: 'Status',
   projectTags: 'Project Tags',
   uploadMedia: 'Upload Media',

@@ -7,7 +7,7 @@
     isEditMode?: boolean;
   }
 
-  let { onContinue, dashboardHref = '/dashboard', isEditMode = false }: Props = $props();
+  let { onContinue, dashboardHref = '/home', isEditMode = false }: Props = $props();
 
   interface GuidelineStage {
     num: number;
@@ -143,7 +143,7 @@
       class="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B3DF5] no-underline hover:underline"
     >
       <Icon name="arrow-left" size={14} />
-      <span>Back to Dashboard</span>
+      <span>Back to Home</span>
     </a>
     <span class="rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1 text-[11px] font-bold text-[#5B3DF5]">
       Advanced Project · Six-Stage Product Development Workflow

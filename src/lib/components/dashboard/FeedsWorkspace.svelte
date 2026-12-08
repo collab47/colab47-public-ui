@@ -467,7 +467,7 @@
   onMount(async () => {
     const hasSession = await ensureFreshSession();
     if (!hasSession) {
-      await goto('/login?next=%2Ffeeds');
+      await goto('/login?next=%2Fhome');
       return;
     }
     await loadMyProfile();
@@ -988,7 +988,7 @@
 </script>
 
 <svelte:head>
-  <title>Feeds · Collab47</title>
+  <title>Home · Collab47</title>
 </svelte:head>
 
 <div class="flex min-h-[calc(100vh-64px)] w-full flex-1 flex-col bg-[#F7F8FC]">
@@ -1088,10 +1088,10 @@
                 </span>
                 <button
                   type="button"
-                  onclick={() => { setDashboardActiveTab('posts'); void goto('/feeds'); }}
+                  onclick={() => { setDashboardActiveTab('posts'); void goto('/home'); }}
                   class="cursor-pointer rounded-full bg-white px-4 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-[#F5F3FF] hover:text-[#6D28D9]"
                 >
-                  All Feed
+                  Home Feed
                 </button>
               {:else}
                 <div class="inline-flex flex-wrap items-center gap-1 rounded-full bg-white/80 p-1 shadow-[0_1px_4px_rgba(15,23,42,0.04)] ring-1 ring-slate-200/70">
@@ -1337,124 +1337,225 @@
               </button>
             </div>
           {:else}
+            <div class="mx-auto flex w-full max-w-[540px] flex-col gap-5">
             {#each orderedFeedPosts as post (post.id)}
               {@const commentsOpen = expandedCommentPostIds.includes(post.id)}
               {@const isPostAuthor = post.canEdit ?? post.authorId === activeUser.id}
               {@const isExpanded = expandedBodyPostIds.includes(post.id)}
               {@const isLongBody = post.body.length > 185}
               {@const latestComment = post.comments.length > 0 ? post.comments[post.comments.length - 1] : null}
+              {@const hasMedia = post.media.length > 0}
 
-              <!-- Instagram-Style Clean Feed Post Card (Without Title) -->
+              <!-- Compact Instagram-Style Feed Card with Top-Left Overlapped Avatar & Name -->
               <article
                 id={`feed-post-${post.id}`}
-                class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)] transition hover:border-[#DDD6FE]"
+                class="w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_14px_rgba(30,27,75,0.06)] transition hover:border-[#DDD6FE]"
               >
-                <!-- 1. Compact Creator Header Row -->
-                <div class="flex items-center justify-between gap-3 px-4 py-3">
-                  <a
-                    href={`/u/${post.authorHandle}`}
-                    class="flex min-w-0 items-center gap-2.5 no-underline hover:no-underline"
-                  >
-                    <Avatar
-                      name={post.authorName}
-                      src={post.authorId === activeUser.id ? activeUser.avatarUrl : post.authorAvatarUrl}
-                      size="sm"
-                      ring
-                    />
-                    <div class="min-w-0">
-                      <div class="flex flex-wrap items-center gap-1.5">
-                        <strong class="truncate text-[13px] font-bold text-slate-900">
-                          {post.authorName}
-                        </strong>
-                        <span class="text-xs font-medium text-slate-400">
-                          · {formatRelativeTime(post.createdAt)}
+                {#if hasMedia}
+                  <!-- Full-Bleed Media Stage with Top-Left Overlapped Author Avatar & Name -->
+                  <div class="relative">
+                    <!-- Subtle Top Gradient Scrim for Legibility -->
+                    <div
+                      class="pointer-events-none absolute inset-x-0 top-0 z-10 h-20 bg-gradient-to-b from-black/65 via-black/30 to-transparent"
+                      aria-hidden="true"
+                    ></div>
+
+                    <!-- Overlapped Top-Left Avatar & Name Pill -->
+                    <a
+                      href={`/u/${post.authorHandle}`}
+                      class="absolute top-3 left-3 z-20 flex max-w-[68%] items-center gap-2 rounded-full bg-black/45 py-1 pr-3 pl-1 text-white no-underline shadow-sm ring-1 ring-white/20 backdrop-blur-md transition hover:bg-black/60 hover:no-underline"
+                    >
+                      <Avatar
+                        name={post.authorName}
+                        src={post.authorId === activeUser.id ? activeUser.avatarUrl : post.authorAvatarUrl}
+                        size="sm"
+                        ring
+                      />
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <strong class="truncate text-xs font-extrabold text-white">
+                            {post.authorName}
+                          </strong>
+                          <span class="shrink-0 text-[10px] font-medium text-white/80">
+                            · {formatRelativeTime(post.createdAt)}
+                          </span>
+                        </div>
+                        <span class="block truncate text-[10px] text-white/80">
+                          {post.authorSubtitle ?? `@${post.authorHandle} · ${post.authorRole}`}
                         </span>
                       </div>
-                      <span class="block truncate text-[11px] text-slate-500">
-                        {post.authorSubtitle ?? `@${post.authorHandle} · ${post.authorRole}`}
-                      </span>
-                    </div>
-                  </a>
+                    </a>
 
-                  <div class="relative flex shrink-0 items-center gap-1.5">
-                    {#if isPostAuthor}
-                      <a
-                        href={`/posts/${post.id}/edit`}
-                        class="inline-flex items-center gap-1 rounded-full bg-[#F5F3FF] px-3 py-1 text-xs font-bold text-[#6D28D9] no-underline transition hover:bg-[#EDE9FE] hover:no-underline"
-                      >
-                        <span>Edit</span>
-                      </a>
-                    {:else}
-                      <button
-                        type="button"
-                        onclick={() => void handleToggleFollow(post.authorId, post.authorName)}
-                        class="cursor-pointer rounded-full px-3.5 py-1 text-xs font-bold transition {post.isFollowingAuthor
-                          ? 'border border-[#DDD6FE] bg-[#F5F3FF] text-[#6D28D9] hover:bg-[#EDE9FE]'
-                          : 'bg-[#7C3AED] text-white shadow-2xs hover:bg-[#6D28D9]'}"
-                      >
-                        {post.isFollowingAuthor ? 'Following' : 'Follow'}
-                      </button>
-                    {/if}
-
-                    <button
-                      type="button"
-                      aria-label="Post options"
-                      onclick={() => (openPostMenuId = openPostMenuId === post.id ? null : post.id)}
-                      class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                    >
-                      <Icon name="more-horizontal" size={18} />
-                    </button>
-
-                    {#if openPostMenuId === post.id}
-                      <div class="absolute top-10 right-0 z-30 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                    <!-- Top-Right Follow / Edit & More Controls -->
+                    <div class="absolute top-3 right-3 z-20 flex shrink-0 items-center gap-1.5">
+                      {#if isPostAuthor}
                         <a
-                          href={`/posts/${post.id}`}
-                          onclick={() => (openPostMenuId = null)}
-                          class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 no-underline hover:bg-slate-50 hover:no-underline"
+                          href={`/posts/${post.id}/edit`}
+                          class="inline-flex items-center gap-1 rounded-full bg-black/45 px-3 py-1 text-xs font-bold text-white no-underline ring-1 ring-white/20 backdrop-blur-md transition hover:bg-[#6D28D9] hover:no-underline"
                         >
-                          <Icon name="eye" size={14} />
-                          <span>Open Post</span>
+                          <span>Edit</span>
                         </a>
-                        {#if post.projectId}
-                          <a
-                            href={`/projects/${post.projectId}`}
-                            onclick={() => (openPostMenuId = null)}
-                            class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 no-underline hover:bg-slate-50 hover:no-underline"
-                          >
-                            <Icon name="rocket" size={14} />
-                            <span>View Project</span>
-                          </a>
-                        {/if}
+                      {:else}
                         <button
                           type="button"
-                          onclick={() => {
-                            openPostMenuId = null;
-                            void toggleLivePostRepost(post.id);
-                          }}
-                          class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          onclick={() => void handleToggleFollow(post.authorId, post.authorName)}
+                          class="cursor-pointer rounded-full px-3 py-1 text-xs font-bold backdrop-blur-md transition {post.isFollowingAuthor
+                            ? 'bg-black/45 text-white ring-1 ring-white/25 hover:bg-black/65'
+                            : 'bg-[#7C3AED] text-white shadow-xs hover:bg-[#6D28D9]'}"
                         >
-                          <Icon name="repeat" size={14} />
-                          <span>{post.isReposted ? 'Remove Repost' : 'Repost'}</span>
+                          {post.isFollowingAuthor ? 'Following' : 'Follow'}
                         </button>
-                      </div>
-                    {/if}
-                  </div>
-                </div>
+                      {/if}
 
-                <!-- 2. Full-Bleed Edge-to-Edge Media Stage -->
-                {#if post.media.length > 0}
-                  <MediaGalleryGrid
-                    bleed
-                    items={post.media.map((m, idx) => ({
-                      id: m.id,
-                      projectId: post.projectId ?? 'feed',
-                      kind: m.kind === 'video' ? 'video' : 'image',
-                      url: m.url,
-                      title: m.title,
-                      isCover: idx === 0,
-                      uploadedAtLabel: formatRelativeTime(post.createdAt),
-                    }))}
-                  />
+                      <button
+                        type="button"
+                        aria-label="Post options"
+                        onclick={() => (openPostMenuId = openPostMenuId === post.id ? null : post.id)}
+                        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/20 backdrop-blur-md transition hover:bg-black/65"
+                      >
+                        <Icon name="more-horizontal" size={16} />
+                      </button>
+
+                      {#if openPostMenuId === post.id}
+                        <div class="absolute top-9 right-0 z-30 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                          <a
+                            href={`/posts/${post.id}`}
+                            onclick={() => (openPostMenuId = null)}
+                            class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 no-underline hover:bg-[#F5F3FF] hover:text-[#6D28D9] hover:no-underline"
+                          >
+                            <Icon name="eye" size={14} />
+                            <span>Open Post</span>
+                          </a>
+                          {#if post.projectId}
+                            <a
+                              href={`/projects/${post.projectId}`}
+                              onclick={() => (openPostMenuId = null)}
+                              class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 no-underline hover:bg-[#F5F3FF] hover:text-[#6D28D9] hover:no-underline"
+                            >
+                              <Icon name="rocket" size={14} />
+                              <span>View Project</span>
+                            </a>
+                          {/if}
+                          <button
+                            type="button"
+                            onclick={() => {
+                              openPostMenuId = null;
+                              void toggleLivePostRepost(post.id);
+                            }}
+                            class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#F5F3FF] hover:text-[#6D28D9]"
+                          >
+                            <Icon name="repeat" size={14} />
+                            <span>{post.isReposted ? 'Remove Repost' : 'Repost'}</span>
+                          </button>
+                        </div>
+                      {/if}
+                    </div>
+
+                    <MediaGalleryGrid
+                      bleed
+                      items={post.media.map((m, idx) => ({
+                        id: m.id,
+                        projectId: post.projectId ?? 'feed',
+                        kind: m.kind === 'video' ? 'video' : 'image',
+                        url: m.url,
+                        title: m.title,
+                        isCover: idx === 0,
+                        uploadedAtLabel: formatRelativeTime(post.createdAt),
+                      }))}
+                    />
+                  </div>
+                {:else}
+                  <!-- Text-Only Post Header Row -->
+                  <div class="flex items-center justify-between gap-3 px-4 pt-3.5 pb-1">
+                    <a
+                      href={`/u/${post.authorHandle}`}
+                      class="flex min-w-0 items-center gap-2.5 no-underline hover:no-underline"
+                    >
+                      <Avatar
+                        name={post.authorName}
+                        src={post.authorId === activeUser.id ? activeUser.avatarUrl : post.authorAvatarUrl}
+                        size="sm"
+                        ring
+                      />
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <strong class="truncate text-[13px] font-bold text-slate-900">
+                            {post.authorName}
+                          </strong>
+                          <span class="text-xs font-medium text-slate-400">
+                            · {formatRelativeTime(post.createdAt)}
+                          </span>
+                        </div>
+                        <span class="block truncate text-[11px] text-slate-500">
+                          {post.authorSubtitle ?? `@${post.authorHandle} · ${post.authorRole}`}
+                        </span>
+                      </div>
+                    </a>
+
+                    <div class="relative flex shrink-0 items-center gap-1.5">
+                      {#if isPostAuthor}
+                        <a
+                          href={`/posts/${post.id}/edit`}
+                          class="inline-flex items-center gap-1 rounded-full bg-[#F5F3FF] px-3 py-1 text-xs font-bold text-[#6D28D9] no-underline transition hover:bg-[#EDE9FE] hover:no-underline"
+                        >
+                          <span>Edit</span>
+                        </a>
+                      {:else}
+                        <button
+                          type="button"
+                          onclick={() => void handleToggleFollow(post.authorId, post.authorName)}
+                          class="cursor-pointer rounded-full px-3.5 py-1 text-xs font-bold transition {post.isFollowingAuthor
+                            ? 'border border-[#DDD6FE] bg-[#F5F3FF] text-[#6D28D9] hover:bg-[#EDE9FE]'
+                            : 'bg-[#7C3AED] text-white shadow-2xs hover:bg-[#6D28D9]'}"
+                        >
+                          {post.isFollowingAuthor ? 'Following' : 'Follow'}
+                        </button>
+                      {/if}
+
+                      <button
+                        type="button"
+                        aria-label="Post options"
+                        onclick={() => (openPostMenuId = openPostMenuId === post.id ? null : post.id)}
+                        class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        <Icon name="more-horizontal" size={18} />
+                      </button>
+
+                      {#if openPostMenuId === post.id}
+                        <div class="absolute top-10 right-0 z-30 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                          <a
+                            href={`/posts/${post.id}`}
+                            onclick={() => (openPostMenuId = null)}
+                            class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 no-underline hover:bg-[#F5F3FF] hover:text-[#6D28D9] hover:no-underline"
+                          >
+                            <Icon name="eye" size={14} />
+                            <span>Open Post</span>
+                          </a>
+                          {#if post.projectId}
+                            <a
+                              href={`/projects/${post.projectId}`}
+                              onclick={() => (openPostMenuId = null)}
+                              class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 no-underline hover:bg-[#F5F3FF] hover:text-[#6D28D9] hover:no-underline"
+                            >
+                              <Icon name="rocket" size={14} />
+                              <span>View Project</span>
+                            </a>
+                          {/if}
+                          <button
+                            type="button"
+                            onclick={() => {
+                              openPostMenuId = null;
+                              void toggleLivePostRepost(post.id);
+                            }}
+                            class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#F5F3FF] hover:text-[#6D28D9]"
+                          >
+                            <Icon name="repeat" size={14} />
+                            <span>{post.isReposted ? 'Remove Repost' : 'Repost'}</span>
+                          </button>
+                        </div>
+                      {/if}
+                    </div>
+                  </div>
                 {/if}
 
                 <!-- 3. Instagram Action Bar + Inline Caption (No Title) + Comments -->
@@ -1492,8 +1593,8 @@
                         aria-label={post.isReposted ? 'Remove repost' : 'Repost'}
                         title="Repost"
                         class="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold transition {post.isReposted
-                          ? 'text-emerald-600'
-                          : 'text-slate-900 hover:text-emerald-600'}"
+                          ? 'text-[#6D28D9]'
+                          : 'text-slate-900 hover:text-[#6D28D9]'}"
                       >
                         <Icon name="repeat" size={19} />
                         {#if post.repostCount > 0}
@@ -1692,6 +1793,7 @@
                 </div>
               </article>
             {/each}
+            </div>
           {/if}
         </div>
 

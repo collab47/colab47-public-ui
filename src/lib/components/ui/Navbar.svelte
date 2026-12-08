@@ -39,7 +39,7 @@
   const isPrivateWorkspaceBar = $derived(isPrivatePage && $isAuthenticated && Boolean($currentUser));
   const showSidebarToggle = $derived($isAuthenticated && isPrivatePage);
   const userDashboardHref = $derived(
-    $currentUser ? getDashboardPath($currentUser.accountType) : '/dashboard',
+    $currentUser ? getDashboardPath($currentUser.accountType) : '/home',
   );
 
   function handleHamburgerClick(): void {
@@ -63,15 +63,15 @@
 
   function handleWorkspaceSearchSubmit(event: SubmitEvent): void {
     event.preventDefault();
-    if ($page.url.pathname !== '/feeds' && !$page.url.pathname.startsWith('/dashboard')) {
-      void goto('/feeds');
+    if ($page.url.pathname !== '/home' && !$page.url.pathname.startsWith('/insights')) {
+      void goto('/home');
     }
   }
 
   async function handleOpenNewPost(): Promise<void> {
     createMenuOpen = false;
-    if ($page.url.pathname !== '/feeds') {
-      await goto('/feeds');
+    if ($page.url.pathname !== '/home') {
+      await goto('/home');
     }
     triggerNewPostComposer();
   }

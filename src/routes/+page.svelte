@@ -16,7 +16,7 @@
   let { data }: { data: PageData } = $props();
 
   const continueHref = $derived(
-    $currentUser ? getDashboardPath($currentUser.accountType) : '/dashboard',
+    $currentUser ? getDashboardPath($currentUser.accountType) : '/home',
   );
 
   const heroSlides = $derived(data.sliderConfig.slides);

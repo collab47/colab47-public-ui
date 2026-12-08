@@ -1401,11 +1401,11 @@
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
                     <a
-                      href="/feeds"
+                      href="/home"
                       class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1.5 text-xs font-bold text-[#5B3DF5] no-underline transition hover:bg-[#EDE9FE] hover:no-underline"
                     >
-                      <Icon name="message-square" size={13} />
-                      <span>Open Feed</span>
+                      <Icon name="home" size={13} />
+                      <span>Open Home</span>
                     </a>
                     <a
                       href="/projects/new"

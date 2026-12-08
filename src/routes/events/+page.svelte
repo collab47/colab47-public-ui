@@ -13,7 +13,7 @@
   let rsvpLoadingId = $state<string | null>(null);
 
   const dashboardHref = $derived(
-    $currentUser ? getDashboardPath($currentUser.accountType) : '/dashboard',
+    $currentUser ? getDashboardPath($currentUser.accountType) : '/home',
   );
 
   const eventTypes = $derived.by(() => {

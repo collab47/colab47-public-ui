@@ -3,7 +3,8 @@
   import { page } from '$app/stores';
   import type { AccountType } from '$lib/api/types';
   import {
-    getDashboardPath,
+    getHomePath,
+    getInsightsPath,
     resolveDashboardTranslationKey,
   } from '$lib/dashboards/role-dashboards';
   import {
@@ -21,15 +22,16 @@
   const userRoleCopy = $derived(
     $t.dashboard.roles[resolveDashboardTranslationKey(userAccountRole)],
   );
-  const userDashboardHref = $derived(getDashboardPath(userAccountRole));
+  const homeHref = getHomePath();
+  const insightsHref = getInsightsPath();
   const completeness = $derived($profileState.profile?.completenessPercent ?? 40);
   const pathname = $derived($page.url.pathname);
-  const isOnMyDashboard = $derived(
-    pathname === userDashboardHref || pathname === '/dashboard',
+  const isOnInsightsPage = $derived(
+    pathname === insightsHref || pathname === '/dashboard',
   );
-  const isOnFeedsPage = $derived(pathname === '/feeds');
+  const isOnHomePage = $derived(pathname === homeHref || pathname === '/feeds');
   const isOnSavedFeeds = $derived(
-    pathname === '/feeds' && $page.url.searchParams.get('tab') === 'saved',
+    isOnHomePage && $page.url.searchParams.get('tab') === 'saved',
   );
   const collapsed = $derived($sidebarState.collapsed);
   const mobileOpen = $derived($sidebarState.mobileOpen);
@@ -51,14 +53,14 @@
 
   const roleFeedNavItems = $derived<Array<{ id: string; label: string; icon: IconName }>>([
     {
-      id: 'all',
-      label: 'Dashboard',
+      id: 'posts',
+      label: 'Home',
       icon: 'home',
     },
     {
-      id: 'posts',
-      label: 'Feeds',
-      icon: 'film',
+      id: 'all',
+      label: 'Insights',
+      icon: 'bar-chart-up',
     },
     {
       id: 'saved',
@@ -68,8 +70,8 @@
   ]);
 
   function isPrimaryNavActive(tabId: string): boolean {
-    if (tabId === 'all') return isOnMyDashboard;
-    if (tabId === 'posts') return isOnFeedsPage && !isOnSavedFeeds;
+    if (tabId === 'posts') return isOnHomePage && !isOnSavedFeeds;
+    if (tabId === 'all') return isOnInsightsPage;
     if (tabId === 'saved') return isOnSavedFeeds;
     return false;
   }
@@ -107,14 +109,14 @@
     setDashboardActiveTab(tabId);
     setMobileSidebarOpen(false);
     if (tabId === 'all') {
-      if (!isOnMyDashboard) {
-        await goto(userDashboardHref);
+      if (!isOnInsightsPage) {
+        await goto(insightsHref);
         return;
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    const targetUrl = tabId === 'saved' ? '/feeds?tab=saved' : '/feeds';
+    const targetUrl = tabId === 'saved' ? `${homeHref}?tab=saved` : homeHref;
     if ($page.url.pathname + $page.url.search !== targetUrl) {
       await goto(targetUrl);
       return;

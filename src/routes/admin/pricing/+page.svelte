@@ -180,9 +180,9 @@
         India launches first with ₹349 standard / ₹249 inclusive (+18% GST). Inclusive pricing is enforced for India only; other markets use one standard tax-inclusive price until foreign invoice taxation is automated.
       </p>
     </div>
-    <Button variant="outline" href="/dashboard">
+    <Button variant="outline" href="/home">
       <Icon name="arrow-left" size={15} />
-      <span>Back to Dashboard</span>
+      <span>Back to Home</span>
     </Button>
   </div>
 
