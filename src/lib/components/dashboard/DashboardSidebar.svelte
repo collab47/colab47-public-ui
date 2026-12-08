@@ -38,7 +38,16 @@
   let workspaceMenuOpen = $state(true);
 
   const isMyProjectsPage = $derived(pathname === '/projects');
-  const isAddProjectPage = $derived(pathname === '/projects/new');
+  const isQuickProjectPage = $derived(
+    pathname === '/projects/new' && $page.url.searchParams.get('type') === 'quick',
+  );
+  const isAdvancedProjectPage = $derived(
+    pathname === '/projects/new' && $page.url.searchParams.get('type') !== 'quick',
+  );
+  const isSuperAdmin = $derived(
+    ['super_admin', 'admin'].includes(activeUser?.primaryRole ?? '') ||
+      (activeUser?.roles ?? []).some((r) => ['super_admin', 'admin'].includes(r.roleCode)),
+  );
 
   const roleFeedNavItems = $derived<Array<{ id: string; label: string; icon: IconName }>>([
     {
@@ -80,9 +89,18 @@
     { href: '/profile?tab=badges', label: 'Badges & Achievements', icon: 'award' },
     {
       href: '/membership',
-      label: 'Billing & Payments',
+      label: 'Billing & Receipts',
       icon: 'shield-check',
     },
+    ...(isSuperAdmin
+      ? [
+          {
+            href: '/admin/pricing',
+            label: 'Country Pricing Admin',
+            icon: 'globe' as IconName,
+          },
+        ]
+      : []),
   ]);
 
   async function handleFeedNavClick(tabId: string): Promise<void> {
@@ -212,17 +230,31 @@
               </a>
 
               <a
-                href="/projects/new"
-                class="flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-semibold no-underline transition hover:no-underline {isAddProjectPage
+                href="/projects/new?type=quick"
+                class="flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-semibold no-underline transition hover:no-underline {isQuickProjectPage
                   ? 'bg-[#EDE9FE] font-bold text-[#6D28D9]'
                   : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-950'}"
               >
                 <Icon
-                  name="plus"
+                  name="zap"
                   size={17}
-                  class={isAddProjectPage ? 'text-[#6D28D9]' : 'text-slate-500'}
+                  class={isQuickProjectPage ? 'text-[#6D28D9]' : 'text-emerald-600'}
                 />
-                <span class="truncate">{$t.dashboard.addProject}</span>
+                <span class="truncate">Quick Project</span>
+              </a>
+
+              <a
+                href="/projects/new?type=advanced"
+                class="flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-semibold no-underline transition hover:no-underline {isAdvancedProjectPage
+                  ? 'bg-[#EDE9FE] font-bold text-[#6D28D9]'
+                  : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-950'}"
+              >
+                <Icon
+                  name="rocket"
+                  size={17}
+                  class={isAdvancedProjectPage ? 'text-[#6D28D9]' : 'text-slate-500'}
+                />
+                <span class="truncate">Advanced Project</span>
               </a>
             </div>
           {/if}
@@ -398,14 +430,24 @@
               <span>{$t.ui.myProjects}</span>
             </a>
             <a
-              href="/projects/new"
+              href="/projects/new?type=quick"
               onclick={() => setMobileSidebarOpen(false)}
-              class="flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold no-underline {isAddProjectPage
+              class="flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold no-underline {isQuickProjectPage
                 ? 'bg-[#EDE9FE] font-bold text-[#6D28D9]'
                 : 'text-slate-700 hover:bg-slate-100'}"
             >
-              <Icon name="plus" size={15} />
-              <span>{$t.dashboard.addProject}</span>
+              <Icon name="zap" size={15} />
+              <span>Quick Project</span>
+            </a>
+            <a
+              href="/projects/new?type=advanced"
+              onclick={() => setMobileSidebarOpen(false)}
+              class="flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold no-underline {isAdvancedProjectPage
+                ? 'bg-[#EDE9FE] font-bold text-[#6D28D9]'
+                : 'text-slate-700 hover:bg-slate-100'}"
+            >
+              <Icon name="rocket" size={15} />
+              <span>Advanced Project</span>
             </a>
           </div>
 

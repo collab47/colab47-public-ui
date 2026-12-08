@@ -159,7 +159,7 @@
 
           {#if createMenuOpen}
             <div
-              class="absolute right-0 z-50 mt-2 w-48 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl"
+              class="absolute right-0 z-50 mt-2 w-52 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl"
             >
               <button
                 type="button"
@@ -170,12 +170,20 @@
                 <span>New Feed Post</span>
               </button>
               <a
-                href="/projects/new"
+                href="/projects/new?type=quick"
+                onclick={() => (createMenuOpen = false)}
+                class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 no-underline transition hover:bg-[#F5F3FF] hover:text-[#6D28D9] hover:no-underline"
+              >
+                <Icon name="zap" size={15} class="text-emerald-600" />
+                <span>Quick Project</span>
+              </a>
+              <a
+                href="/projects/new?type=advanced"
                 onclick={() => (createMenuOpen = false)}
                 class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 no-underline transition hover:bg-[#F5F3FF] hover:text-[#6D28D9] hover:no-underline"
               >
                 <Icon name="rocket" size={15} class="text-[#7C3AED]" />
-                <span>Add Project</span>
+                <span>Advanced Project</span>
               </a>
             </div>
           {/if}
@@ -410,6 +418,7 @@
               href={userDashboardHref}
               onclick={() => (mobileOpen = false)}
             >
+              <Avatar name={$currentUser.name} src={$currentUser.avatarUrl} size="xs" />
               <span>{$currentUser.name} · Continue</span>
               <Icon name="arrow-right" size={15} />
             </Button>

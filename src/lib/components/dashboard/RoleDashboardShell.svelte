@@ -1095,9 +1095,7 @@
           {#each pendingIncomingInvitations as inv (inv.id)}
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DDD6FE] bg-[#F5F3FF] px-4 py-3 shadow-xs">
               <div class="flex min-w-0 items-center gap-3">
-                <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] text-white">
-                  <Icon name="users" size={17} />
-                </span>
+                <Avatar name={inv.inviterName} src={inv.inviterAvatarUrl} size="sm" />
                 <div class="min-w-0">
                   <p class="text-sm font-bold text-[#1E1B4B]">
                     {inv.inviterName} invited you to join "{inv.projectTitle}" as {inv.roleTitle}
@@ -1620,10 +1618,85 @@
                         (project.authorId
                           ? project.authorId === activeUser.id
                           : project.membershipRole === 'owner')}
-                      <!-- YouTube Thumbnail × Instagram Card Hybrid for Projects -->
-                      <article class="group overflow-hidden rounded-2xl border border-[#E8EAF6] bg-white shadow-[0_2px_12px_rgba(30,27,75,0.05)] transition duration-200 hover:border-[#C4B5FD] hover:shadow-[0_10px_28px_rgba(109,74,255,0.10)]">
-                        <!-- Full-Bleed YouTube 16:9 Thumbnail Stage -->
-                        <div class="relative aspect-video w-full overflow-hidden bg-[#0E0720]">
+                      {@const projectCaption = project.brief || project.title}
+                      {@const projectCommentsOpen = expandedProjectCommentIds.includes(project.id)}
+                      {@const latestProjectComment =
+                        project.comments && project.comments.length > 0
+                          ? project.comments[project.comments.length - 1]
+                          : null}
+                      <!-- Instagram-Style Project Card (Without Title) -->
+                      <article class="group overflow-hidden rounded-2xl border border-[#E8EAF6] bg-white shadow-[0_2px_12px_rgba(30,27,75,0.05)] transition duration-200 hover:border-[#C4B5FD] hover:shadow-[0_10px_28px_rgba(109,74,255,0.08)]">
+                        <!-- 1. Compact Creator Header Row -->
+                        <div class="flex items-center justify-between gap-3 px-4 py-3">
+                          <a
+                            href={`/u/${project.authorHandle}`}
+                            class="flex min-w-0 items-center gap-2.5 no-underline hover:no-underline"
+                          >
+                            <Avatar
+                              name={project.authorName}
+                              src={project.authorId === activeUser.id ? activeUser.avatarUrl : project.authorAvatarUrl}
+                              size="sm"
+                              ring
+                            />
+                            <div class="min-w-0">
+                              <div class="flex flex-wrap items-center gap-1.5">
+                                <strong class="truncate text-[13px] font-bold text-slate-900">
+                                  {project.authorName}
+                                </strong>
+                                <span class="text-xs font-medium text-slate-400">
+                                  · {project.updatedLabel}
+                                </span>
+                                {#if project.isDraft}
+                                  <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                    Draft
+                                  </span>
+                                {/if}
+                              </div>
+                              <span class="block truncate text-[11px] text-slate-500">
+                                {project.sector} · {project.contributorsCount} contributor{project.contributorsCount === 1 ? '' : 's'}
+                              </span>
+                            </div>
+                          </a>
+
+                          <div class="flex shrink-0 items-center gap-1.5">
+                            {#if isProjectAuthor}
+                              <a
+                                href={`/projects/${project.id}/edit`}
+                                class="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#F5F3FF] px-2.5 py-1 text-[11px] font-bold text-[#5B3DF5] no-underline transition hover:bg-[#EDE9FE] hover:no-underline"
+                              >
+                                <span>{project.isDraft ? 'Resume' : 'Edit'}</span>
+                              </a>
+                              <button
+                                type="button"
+                                onclick={() => (invitingProjectId = project.id)}
+                                title="Invite contributors"
+                                class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 transition hover:border-[#C4B5FD] hover:text-[#5B3DF5]"
+                              >
+                                <Icon name="users" size={12} />
+                                <span class="hidden sm:inline">Invite</span>
+                              </button>
+                              <button
+                                type="button"
+                                onclick={() => (managingMediaProjectId = project.id)}
+                                title="Manage project media"
+                                class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-100"
+                              >
+                                <Icon name="image" size={12} />
+                                <span class="hidden sm:inline">Media</span>
+                              </button>
+                            {:else}
+                              <a
+                                href={`/projects/${project.id}`}
+                                class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 no-underline transition hover:border-[#C4B5FD] hover:text-[#6D4AFF] hover:no-underline"
+                              >
+                                <span>View</span>
+                              </a>
+                            {/if}
+                          </div>
+                        </div>
+
+                        <!-- 2. Full-Bleed Edge-to-Edge Media Stage -->
+                        <div class="relative aspect-[4/3] w-full overflow-hidden border-y border-slate-100 bg-[#0E0720] sm:aspect-[16/10]">
                           {#if coverMedia}
                             {#if coverMedia.kind === 'video'}
                               <!-- svelte-ignore a11y_media_has_caption -->
@@ -1639,7 +1712,7 @@
                                 <img
                                   src={coverMedia.url}
                                   alt={coverMedia.title}
-                                  class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                                  class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.015]"
                                 />
                               </a>
                             {/if}
@@ -1655,217 +1728,180 @@
                             </a>
                           {/if}
 
-                          <!-- Subtle bottom gradient for badge legibility -->
-                          {#if coverMedia?.kind !== 'video'}
-                            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/75 via-black/25 to-transparent"></div>
-                          {/if}
-
-                          <!-- Top-Left Status / Draft Floating Pill -->
-                          <div class="pointer-events-none absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
-                            {#if project.isDraft}
-                              <span class="inline-flex items-center gap-1 rounded-full bg-amber-500/95 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase shadow-xs">
-                                Draft
-                              </span>
-                            {:else}
-                              <span class="inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase backdrop-blur-md">
-                                <span class="h-1.5 w-1.5 rounded-full {project.status === 'completed' ? 'bg-emerald-400' : 'bg-fuchsia-400'}"></span>
-                                <span>{project.status.replace('_', ' ')}</span>
-                              </span>
-                            {/if}
-                            {#if project.membershipRole}
-                              <span class="rounded-full bg-[#7C3AED]/90 px-2 py-0.5 text-[10px] font-bold capitalize text-white backdrop-blur-md">
-                                {project.membershipRole}
-                              </span>
-                            {/if}
-                          </div>
-
-                          <!-- Top-Right Media Counter / Video Chip (YouTube style) -->
-                          {#if project.media.length > 0}
-                            <span class="pointer-events-none absolute top-3 right-3 inline-flex items-center gap-1 rounded-md bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-md">
-                              <Icon name={coverMedia?.kind === 'video' ? 'play' : 'image'} size={10} />
-                              <span>{project.media.length}</span>
-                            </span>
-                          {/if}
-
-                          <!-- Bottom-Right YouTube-Style Sector Tag -->
-                          {#if coverMedia?.kind !== 'video'}
-                            <span class="pointer-events-none absolute right-3 bottom-2.5 rounded-md bg-black/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
-                              {project.sector}
+                          {#if project.media.length > 1}
+                            <span class="pointer-events-none absolute top-3 right-3 rounded-full bg-black/70 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-white backdrop-blur-md">
+                              1 / {project.media.length}
                             </span>
                           {/if}
                         </div>
 
-                        <!-- YouTube Channel-Row Metadata + Instagram Caption & Hashtags -->
-                        <div class="flex flex-col gap-3 p-4">
-                          <div class="flex items-start gap-3">
-                            <div class="shrink-0 rounded-full bg-gradient-to-tr from-[#7C3AED] via-[#A855F7] to-[#EC4899] p-[2px]">
-                              <div class="rounded-full bg-white p-[1px]">
-                                <Avatar name={project.authorName} size="sm" />
-                              </div>
-                            </div>
-                            <div class="min-w-0 flex-1">
-                              <a
-                                href={`/projects/${project.id}`}
-                                class="line-clamp-2 text-base leading-snug font-bold text-[#1E1B4B] no-underline transition hover:text-[#6D4AFF] hover:no-underline"
-                              >
-                                {project.title}
-                              </a>
-                              <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-medium text-slate-500">
-                                <span class="font-semibold text-slate-700">{project.authorName}</span>
-                                <span>·</span>
-                                <span>@{project.authorHandle}</span>
-                                <span>·</span>
-                                <span>{project.contributorsCount} contributor{project.contributorsCount === 1 ? '' : 's'}</span>
-                                <span>·</span>
-                                <span>{project.updatedLabel}</span>
-                              </div>
-                            </div>
-                          </div>
-
-                          {#if project.brief}
-                            <p class="line-clamp-2 text-xs leading-relaxed text-slate-600">{project.brief}</p>
-                          {/if}
-
-                          <!-- Interactive Project Hashtags (Author Only; Read-Only for Viewers) -->
-                          <div class="flex flex-wrap items-center gap-1.5">
-                            {#each project.tags as tag (tag)}
-                              <span class="inline-flex items-center gap-1 rounded-full bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#6D28D9]">
-                                <span>#{tag}</span>
-                                {#if isProjectAuthor}
-                                  <button
-                                    type="button"
-                                    onclick={() => void handleRemoveProjectTag(project.id, project.tags, tag)}
-                                    aria-label="Remove tag {tag}"
-                                    class="cursor-pointer rounded-full p-0.5 text-[#6D28D9]/60 hover:bg-[#6D28D9]/15 hover:text-[#6D28D9]"
-                                  >
-                                    <Icon name="x" size={10} />
-                                  </button>
-                                {/if}
-                              </span>
-                            {/each}
-                            {#if isProjectAuthor}
-                              {#if addingTagProjectId === project.id}
-                                <form
-                                  class="inline-flex items-center gap-1"
-                                  onsubmit={(e) => void handleAddInlineProjectTag(e, project.id, project.tags)}
-                                >
-                                  <input
-                                    type="text"
-                                    bind:value={projectInlineTagDraft}
-                                    placeholder="new tag..."
-                                    class="w-24 rounded-full border border-[#C4B5FD] bg-white px-2.5 py-0.5 text-[11px] focus:border-[#6D4AFF] focus:outline-none"
-                                  />
-                                  <button
-                                    type="submit"
-                                    class="cursor-pointer rounded-full bg-[#6D4AFF] px-2 py-0.5 text-[10px] font-bold text-white"
-                                  >
-                                    Add
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onclick={() => {
-                                      addingTagProjectId = null;
-                                      projectInlineTagDraft = '';
-                                    }}
-                                    class="cursor-pointer text-[10px] text-slate-400 hover:text-slate-600"
-                                  >
-                                    Cancel
-                                  </button>
-                                </form>
-                              {:else}
-                                <button
-                                  type="button"
-                                  onclick={() => {
-                                    addingTagProjectId = project.id;
-                                    projectInlineTagDraft = '';
-                                  }}
-                                  class="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-dashed border-[#C4B5FD] px-2 py-0.5 text-[10px] font-bold text-[#6D4AFF] hover:bg-[#F3F1FF]"
-                                >
-                                  <Icon name="plus" size={10} />
-                                  <span>Add Tag</span>
-                                </button>
-                              {/if}
-                            {/if}
-                          </div>
-
-                          <!-- Instagram-Style Bottom Engagement & Creator Action Bar -->
-                          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs">
-                            <div class="flex items-center gap-4 text-slate-600">
+                        <!-- 3. Instagram Action Row + Inline Author & Caption (No Title) + Comments -->
+                        <div class="flex flex-col gap-2.5 px-4 pt-3 pb-4">
+                          <div class="flex items-center justify-between gap-2 text-slate-900">
+                            <div class="flex items-center gap-4">
                               <button
                                 type="button"
                                 onclick={() => void handleToggleProjectLike(project.id)}
-                                class="inline-flex cursor-pointer items-center gap-1.5 font-bold transition active:scale-95 {project.isLiked
+                                aria-label={project.isLiked ? 'Unlike project' : 'Like project'}
+                                class="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold transition active:scale-90 {project.isLiked
                                   ? 'text-rose-500'
-                                  : 'hover:text-rose-500'}"
+                                  : 'text-slate-900 hover:text-rose-500'}"
                               >
-                                <Icon name="heart" size={17} />
+                                <Icon name="heart" size={20} />
                                 <span class="tabular-nums">{project.likesCount ?? 0}</span>
                               </button>
                               <button
                                 type="button"
                                 onclick={() => toggleProjectComments(project.id)}
-                                class="inline-flex cursor-pointer items-center gap-1.5 font-bold transition hover:text-[#6D4AFF]"
+                                aria-label="Toggle comments"
+                                class="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold transition {projectCommentsOpen
+                                  ? 'text-[#6D28D9]'
+                                  : 'text-slate-900 hover:text-[#6D28D9]'}"
                               >
-                                <Icon name="message-square" size={17} />
+                                <Icon name="message-square" size={19} />
                                 <span class="tabular-nums">{project.commentsCount ?? project.comments?.length ?? 0}</span>
                               </button>
                               <button
                                 type="button"
                                 onclick={() => prefillProjectUpdate(project.id)}
-                                class="inline-flex cursor-pointer items-center gap-1 font-bold text-slate-600 transition hover:text-[#6D4AFF]"
+                                aria-label="Share project update to feed"
                                 title="Share project update to feed"
+                                class="inline-flex cursor-pointer items-center text-slate-900 transition hover:text-[#6D28D9]"
                               >
-                                <Icon name="send" size={15} />
-                                <span>Share</span>
+                                <Icon name="send" size={19} />
                               </button>
                             </div>
-                            <div class="flex flex-wrap items-center gap-1.5">
-                              {#if isProjectAuthor}
-                                <a
-                                  href={`/projects/${project.id}/edit`}
-                                  class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-2.5 py-1 text-[11px] font-bold text-[#5B3DF5] no-underline transition hover:bg-[#EDE9FE] hover:no-underline"
-                                >
-                                  <Icon name="file-text" size={12} />
-                                  <span>{project.isDraft ? 'Resume Draft' : $t.forms.editProject}</span>
-                                </a>
-                                <button
-                                  type="button"
-                                  onclick={() => (invitingProjectId = project.id)}
-                                  class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 transition hover:border-[#C4B5FD] hover:text-[#5B3DF5]"
-                                >
-                                  <Icon name="users" size={12} />
-                                  <span>Invite</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onclick={() => (managingMediaProjectId = project.id)}
-                                  class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-100"
-                                >
-                                  <Icon name="image" size={12} />
-                                  <span>Media</span>
-                                </button>
-                              {:else}
-                                <a
-                                  href={`/projects/${project.id}`}
-                                  class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-bold text-slate-700 no-underline transition hover:border-[#C4B5FD] hover:text-[#6D4AFF] hover:no-underline"
-                                >
-                                  <Icon name="eye" size={12} />
-                                  <span>View Project</span>
-                                </a>
-                              {/if}
-                            </div>
+
+                            <a
+                              href={`/projects/${project.id}`}
+                              aria-label="Open project"
+                              title="Open project"
+                              class="inline-flex items-center text-slate-900 no-underline transition hover:text-[#6D28D9] hover:no-underline"
+                            >
+                              <Icon name="bookmark" size={20} />
+                            </a>
                           </div>
 
+                          <!-- Inline Bold Author + Caption (Instagram Style — No Title) -->
+                          <p class="line-clamp-3 text-[13px] leading-relaxed text-slate-800">
+                            <a
+                              href={`/u/${project.authorHandle}`}
+                              class="mr-1.5 font-bold text-slate-900 no-underline hover:text-[#6D28D9] hover:no-underline"
+                            >
+                              {project.authorName}
+                            </a>
+                            <a
+                              href={`/projects/${project.id}`}
+                              class="text-slate-700 no-underline hover:text-slate-900 hover:no-underline"
+                            >
+                              {projectCaption}
+                            </a>
+                          </p>
+
+                          <!-- Interactive Project Hashtags (Author Only; Read-Only for Viewers) -->
+                          {#if project.tags.length > 0 || isProjectAuthor}
+                            <div class="flex flex-wrap items-center gap-1.5">
+                              {#each project.tags as tag (tag)}
+                                <span class="inline-flex items-center gap-1 rounded-full bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#6D28D9]">
+                                  <span>#{tag}</span>
+                                  {#if isProjectAuthor}
+                                    <button
+                                      type="button"
+                                      onclick={() => void handleRemoveProjectTag(project.id, project.tags, tag)}
+                                      aria-label="Remove tag {tag}"
+                                      class="cursor-pointer rounded-full p-0.5 text-[#6D28D9]/60 hover:bg-[#6D28D9]/15 hover:text-[#6D28D9]"
+                                    >
+                                      <Icon name="x" size={10} />
+                                    </button>
+                                  {/if}
+                                </span>
+                              {/each}
+                              {#if isProjectAuthor}
+                                {#if addingTagProjectId === project.id}
+                                  <form
+                                    class="inline-flex items-center gap-1"
+                                    onsubmit={(e) => void handleAddInlineProjectTag(e, project.id, project.tags)}
+                                  >
+                                    <input
+                                      type="text"
+                                      bind:value={projectInlineTagDraft}
+                                      placeholder="new tag..."
+                                      class="w-24 rounded-full border border-[#C4B5FD] bg-white px-2.5 py-0.5 text-[11px] focus:border-[#6D4AFF] focus:outline-none"
+                                    />
+                                    <button
+                                      type="submit"
+                                      class="cursor-pointer rounded-full bg-[#6D4AFF] px-2 py-0.5 text-[10px] font-bold text-white"
+                                    >
+                                      Add
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onclick={() => {
+                                        addingTagProjectId = null;
+                                        projectInlineTagDraft = '';
+                                      }}
+                                      class="cursor-pointer text-[10px] text-slate-400 hover:text-slate-600"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </form>
+                                {:else}
+                                  <button
+                                    type="button"
+                                    onclick={() => {
+                                      addingTagProjectId = project.id;
+                                      projectInlineTagDraft = '';
+                                    }}
+                                    class="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-dashed border-[#C4B5FD] px-2 py-0.5 text-[10px] font-bold text-[#6D4AFF] hover:bg-[#F3F1FF]"
+                                  >
+                                    <Icon name="plus" size={10} />
+                                    <span>Add Tag</span>
+                                  </button>
+                                {/if}
+                              {/if}
+                            </div>
+                          {/if}
+
+                          <!-- Inline Latest Comment Preview (When Collapsed) -->
+                          {#if !projectCommentsOpen && latestProjectComment}
+                            <div class="space-y-1 text-[13px] leading-snug text-slate-700">
+                              {#if (project.commentsCount ?? project.comments?.length ?? 0) > 1}
+                                <button
+                                  type="button"
+                                  onclick={() => toggleProjectComments(project.id)}
+                                  class="block cursor-pointer text-xs font-medium text-slate-400 hover:text-slate-700"
+                                >
+                                  View all {project.commentsCount ?? project.comments?.length ?? 0} comments
+                                </button>
+                              {/if}
+                              <p class="truncate">
+                                <a
+                                  href={`/u/${latestProjectComment.authorHandle}`}
+                                  class="mr-1.5 font-bold text-slate-900 no-underline hover:text-[#6D28D9] hover:no-underline"
+                                >
+                                  {latestProjectComment.authorName}
+                                </a>
+                                <span>{latestProjectComment.body}</span>
+                              </p>
+                            </div>
+                          {/if}
+
                           <!-- Threaded Project Comments -->
-                          {#if expandedProjectCommentIds.includes(project.id)}
+                          {#if projectCommentsOpen}
                             <div class="flex flex-col gap-2 rounded-xl bg-[#F8F9FE] p-3">
                               {#each project.comments ?? [] as cmt (cmt.id)}
-                                <div class="flex flex-col gap-0.5 rounded-lg bg-white px-3 py-2 text-xs shadow-2xs">
-                                  <div class="flex items-center justify-between">
-                                    <strong class="text-[#1E1B4B]">{cmt.authorName}</strong>
-                                    <span class="text-[10px] text-slate-400">{formatRelativeTime(cmt.createdAt)}</span>
+                                <div class="flex flex-col gap-1 rounded-lg bg-white px-3 py-2 text-xs shadow-2xs">
+                                  <div class="flex items-center justify-between gap-2">
+                                    <a
+                                      href={`/u/${cmt.authorHandle}`}
+                                      class="inline-flex min-w-0 items-center gap-2 no-underline hover:no-underline"
+                                    >
+                                      <Avatar name={cmt.authorName} src={cmt.authorAvatarUrl} size="xs" />
+                                      <strong class="truncate text-[#1E1B4B] hover:text-[#6D4AFF]">{cmt.authorName}</strong>
+                                    </a>
+                                    <span class="shrink-0 text-[10px] text-slate-400">{formatRelativeTime(cmt.createdAt)}</span>
                                   </div>
-                                  <p class="text-slate-600">{cmt.body}</p>
+                                  <p class="pl-8 text-slate-600">{cmt.body}</p>
                                 </div>
                               {/each}
                               <form class="flex gap-2" onsubmit={(e) => void handleAddProjectComment(e, project.id)}>
@@ -1874,14 +1910,14 @@
                                   value={projectCommentDrafts[project.id] ?? ''}
                                   oninput={(e) =>
                                     (projectCommentDrafts = { ...projectCommentDrafts, [project.id]: e.currentTarget.value })}
-                                  placeholder="Comment on this project..."
+                                  placeholder="Add a comment..."
                                   class="flex-1 rounded-full border border-[#E8EAF6] bg-white px-3.5 py-1.5 text-xs focus:border-[#6D4AFF] focus:outline-none"
                                 />
                                 <button
                                   type="submit"
                                   class="cursor-pointer rounded-full bg-[#6D4AFF] px-3.5 py-1.5 text-xs font-bold text-white"
                                 >
-                                  Comment
+                                  Post
                                 </button>
                               </form>
                             </div>
@@ -1926,22 +1962,29 @@
                   {#each $liveDashboardState.feed as post (post.id)}
                     {@const commentsOpen = expandedCommentPostIds.includes(post.id)}
                     {@const isPostAuthor = post.canEdit ?? post.authorId === activeUser.id}
-                    <!-- Instagram Story-Ring Header + Full-Bleed YouTube 16:9 Media Stage + Instagram Action Row -->
+                    {@const isExpanded = expandedBodyPostIds.includes(post.id)}
+                    {@const isLongBody = post.body.length > 185}
+                    {@const latestComment = post.comments.length > 0 ? post.comments[post.comments.length - 1] : null}
+                    <!-- Instagram-Style Clean Feed Post Card (Without Title) -->
                     <article class="overflow-hidden rounded-2xl border border-[#E8EAF6] bg-white shadow-[0_2px_12px_rgba(30,27,75,0.05)] transition duration-200 hover:border-[#DDD6FE]">
                       <!-- Instagram-Style Creator Header -->
                       <div class="flex items-center justify-between gap-3 px-4 py-3">
-                        <div class="flex min-w-0 items-center gap-2.5">
-                          <div class="shrink-0 rounded-full bg-gradient-to-tr from-[#7C3AED] via-[#A855F7] to-[#EC4899] p-[2px]">
-                            <div class="rounded-full bg-white p-[1.5px]">
-                              <Avatar name={post.authorName} src={post.authorAvatarUrl} size="sm" />
-                            </div>
-                          </div>
+                        <a
+                          href={`/u/${post.authorHandle}`}
+                          class="flex min-w-0 items-center gap-2.5 no-underline hover:no-underline"
+                        >
+                          <Avatar
+                            name={post.authorName}
+                            src={post.authorId === activeUser.id ? activeUser.avatarUrl : post.authorAvatarUrl}
+                            size="sm"
+                            ring
+                          />
                           <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-1.5">
-                              <strong class="truncate text-sm font-extrabold text-[#1E1B4B]">
+                              <strong class="truncate text-[13px] font-bold text-slate-900">
                                 {post.authorName}
                               </strong>
-                              <span class="text-[11px] font-medium text-slate-400">
+                              <span class="text-xs font-medium text-slate-400">
                                 · {formatRelativeTime(post.createdAt)}
                               </span>
                             </div>
@@ -1949,44 +1992,42 @@
                               {post.authorSubtitle ?? `@${post.authorHandle} · ${post.authorRole}`}
                             </span>
                           </div>
-                        </div>
+                        </a>
 
                         <div class="flex shrink-0 items-center gap-1.5">
                           {#if isPostAuthor}
                             <a
                               href={`/posts/${post.id}/edit`}
-                              class="inline-flex items-center gap-1 rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1 text-[11px] font-bold text-[#5B3DF5] no-underline transition hover:bg-[#EDE9FE] hover:no-underline"
+                              class="inline-flex items-center gap-1 rounded-full bg-[#F5F3FF] px-3 py-1 text-xs font-bold text-[#6D28D9] no-underline transition hover:bg-[#EDE9FE] hover:no-underline"
                             >
-                              <Icon name="file-text" size={12} />
                               <span>Edit</span>
                             </a>
                           {:else}
-                            <a
-                              href={`/posts/${post.id}`}
-                              title="View post"
-                              class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-500 no-underline transition hover:border-[#C4B5FD] hover:text-[#5B3DF5] hover:no-underline"
-                            >
-                              <Icon name="eye" size={12} />
-                              <span>View</span>
-                            </a>
                             <button
                               type="button"
                               onclick={() => void handleToggleFollow(post.authorId, post.authorName)}
-                              class="shrink-0 cursor-pointer rounded-full px-3.5 py-1 text-[11px] font-bold transition {post.isFollowingAuthor
+                              class="shrink-0 cursor-pointer rounded-full px-3.5 py-1 text-xs font-bold transition {post.isFollowingAuthor
                                 ? 'border border-[#DDD6FE] bg-[#F3F1FF] text-[#5B3DF5]'
                                 : 'bg-[#7C3AED] text-white hover:bg-[#6D28D9]'}"
                             >
                               {post.isFollowingAuthor ? 'Following' : 'Follow'}
                             </button>
                           {/if}
+                          <a
+                            href={`/posts/${post.id}`}
+                            aria-label="Open post"
+                            title="Open post"
+                            class="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-600 no-underline transition hover:bg-slate-100 hover:text-slate-900 hover:no-underline"
+                          >
+                            <Icon name="more-horizontal" size={18} />
+                          </a>
                         </div>
                       </div>
 
-                      <!-- Full-Bleed Edge-to-Edge YouTube 16:9 × Instagram Swipeable Media Stage -->
+                      <!-- Full-Bleed Edge-to-Edge Media Stage -->
                       {#if post.media.length > 0}
                         <MediaGalleryGrid
                           bleed
-                          sourceProjectTitle={post.projectTitle ?? undefined}
                           items={post.media.map((m, idx) => ({
                             id: m.id,
                             projectId: post.projectId ?? 'feed',
@@ -1999,54 +2040,29 @@
                         />
                       {/if}
 
-                      <!-- Linked Project Bar (YouTube Video-Link Strip style) -->
-                      {#if post.projectTitle}
-                        <div class="flex items-center justify-between gap-2 border-b border-slate-100 bg-[#FAF9FF] px-4 py-2">
-                          <div class="flex min-w-0 items-center gap-1.5 text-xs font-bold text-[#5B3DF5]">
-                            <Icon name="rocket" size={13} class="shrink-0" />
-                            {#if post.projectId}
-                              <a
-                                href={`/projects/${post.projectId}`}
-                                class="truncate text-[#5B3DF5] no-underline hover:underline"
-                              >
-                                {post.projectTitle}
-                              </a>
-                            {:else}
-                              <span class="truncate">{post.projectTitle}</span>
-                            {/if}
-                          </div>
-                          {#if post.projectId}
-                            <a
-                              href={`/projects/${post.projectId}`}
-                              class="shrink-0 text-[11px] font-bold text-[#7C3AED] no-underline hover:underline"
-                            >
-                              Explore →
-                            </a>
-                          {/if}
-                        </div>
-                      {/if}
-
-                      <!-- Instagram Action Bar + Caption + Hashtags + Comments -->
+                      <!-- Instagram Action Bar + Inline Caption (No Title) + Comments -->
                       <div class="flex flex-col gap-2.5 px-4 pt-3 pb-4">
-                        <!-- Action Icons Row (Instagram layout: Heart, Comment, Repost left · Bookmark right) -->
-                        <div class="flex items-center justify-between">
-                          <div class="flex items-center gap-4 text-slate-700">
+                        <!-- Action Icons Row (Heart · Comment · Repost · Share left | Bookmark right) -->
+                        <div class="flex items-center justify-between gap-2">
+                          <div class="flex items-center gap-4 text-slate-900">
                             <button
                               type="button"
                               onclick={() => void toggleLivePostLike(post.id)}
                               aria-label={post.isLiked ? 'Unlike post' : 'Like post'}
-                              class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold transition active:scale-90 {post.isLiked
+                              class="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold transition active:scale-90 {post.isLiked
                                 ? 'text-rose-500'
-                                : 'hover:text-rose-500'}"
+                                : 'text-slate-900 hover:text-rose-500'}"
                             >
-                              <Icon name="heart" size={19} />
+                              <Icon name="heart" size={20} />
                               <span class="tabular-nums">{post.likesCount}</span>
                             </button>
                             <button
                               type="button"
                               onclick={() => toggleComments(post.id)}
                               aria-label="Toggle comments"
-                              class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold transition hover:text-[#6D4AFF]"
+                              class="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold transition {commentsOpen
+                                ? 'text-[#6D28D9]'
+                                : 'text-slate-900 hover:text-[#6D28D9]'}"
                             >
                               <Icon name="message-square" size={19} />
                               <span class="tabular-nums">{post.commentsCount}</span>
@@ -2054,22 +2070,24 @@
                             <button
                               type="button"
                               onclick={() => void toggleLivePostRepost(post.id)}
-                              class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold transition {post.isReposted
+                              class="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold transition {post.isReposted
                                 ? 'text-emerald-600'
-                                : 'hover:text-emerald-600'}"
+                                : 'text-slate-900 hover:text-emerald-600'}"
                               title="Repost"
                             >
-                              <Icon name="send" size={18} />
-                              <span class="tabular-nums">{post.repostCount}</span>
+                              <Icon name="repeat" size={19} />
+                              {#if post.repostCount > 0}
+                                <span class="tabular-nums">{post.repostCount}</span>
+                              {/if}
                             </button>
                             <button
                               type="button"
                               onclick={() => void sharePublicPostLink(post.id, post.authorName, post.body)}
-                              class="inline-flex cursor-pointer items-center gap-1 text-xs font-bold text-slate-600 transition hover:text-[#6D4AFF]"
-                              title="Copy public share link (anyone can view without an account)"
+                              aria-label="Share post"
+                              class="inline-flex cursor-pointer items-center text-slate-900 transition hover:text-[#6D28D9]"
+                              title="Copy public share link"
                             >
-                              <Icon name="link" size={17} />
-                              <span class="hidden sm:inline">Share</span>
+                              <Icon name="send" size={19} />
                             </button>
                           </div>
 
@@ -2077,102 +2095,129 @@
                             type="button"
                             onclick={() => void toggleLivePostBookmark(post.id)}
                             aria-label={post.isBookmarked ? 'Remove bookmark' : 'Bookmark post'}
-                            class="inline-flex cursor-pointer items-center gap-1 text-slate-700 transition active:scale-90 {post.isBookmarked
-                              ? 'text-[#6D4AFF]'
-                              : 'hover:text-[#6D4AFF]'}"
+                            class="inline-flex cursor-pointer items-center transition active:scale-90 {post.isBookmarked
+                              ? 'text-[#6D28D9]'
+                              : 'text-slate-900 hover:text-[#6D28D9]'}"
                           >
-                            <Icon name="bookmark" size={19} />
+                            <Icon name="bookmark" size={20} />
                           </button>
                         </div>
 
-                        <!-- YouTube-Style Stats Line + Instagram Bold-Username Caption -->
-                        <div class="space-y-1">
-                          <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#1E1B4B]">
-                            <span>{post.likesCount} {post.likesCount === 1 ? 'like' : 'likes'}</span>
-                            {#if post.commentsCount > 0}
-                              <span class="text-slate-300">·</span>
-                              <button
-                                type="button"
-                                onclick={() => toggleComments(post.id)}
-                                class="cursor-pointer font-semibold text-slate-500 hover:text-[#6D4AFF]"
-                              >
-                                {post.commentsCount} {post.commentsCount === 1 ? 'comment' : 'comments'}
-                              </button>
-                            {/if}
-                          </div>
-                          <p class="text-[13px] leading-relaxed text-slate-700">
-                            <strong class="mr-1.5 font-extrabold text-[#1E1B4B]">{post.authorName}</strong>
+                        <!-- Inline Bold Author + Caption (Instagram Style — No Title) -->
+                        <div class="text-[13px] leading-relaxed text-slate-800">
+                          <p class={!isExpanded && isLongBody ? 'line-clamp-3' : ''}>
+                            <a
+                              href={`/u/${post.authorHandle}`}
+                              class="mr-1.5 font-bold text-slate-900 no-underline hover:text-[#6D28D9] hover:no-underline"
+                            >
+                              {post.authorName}
+                            </a>
                             <span>{post.body}</span>
                           </p>
+                          {#if isLongBody}
+                            <button
+                              type="button"
+                              onclick={() => toggleExpandedBody(post.id)}
+                              class="mt-0.5 cursor-pointer text-xs font-semibold text-slate-400 hover:text-slate-700"
+                            >
+                              {isExpanded ? 'less' : 'more'}
+                            </button>
+                          {/if}
                         </div>
 
                         <!-- Compact Hashtag Pills (Author can Add/Remove inline) -->
-                        <div class="flex flex-wrap items-center gap-1.5">
-                          {#each post.tags as tag (tag)}
-                            <span class="inline-flex items-center gap-1 rounded-full bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#6D28D9] transition hover:bg-[#EDE9FE]">
-                              <button
-                                type="button"
-                                onclick={() => void handleSelectTag(tag)}
-                                class="cursor-pointer"
-                              >
-                                #{tag}
-                              </button>
-                              {#if post.authorId === activeUser.id}
+                        {#if post.tags.length > 0 || post.authorId === activeUser.id}
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            {#each post.tags as tag (tag)}
+                              <span class="inline-flex items-center gap-1 rounded-full bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#6D28D9] transition hover:bg-[#EDE9FE]">
                                 <button
                                   type="button"
-                                  onclick={() => void handleRemovePostTag(post.id, post.tags, tag)}
-                                  aria-label="Remove tag {tag}"
-                                  class="cursor-pointer rounded-full p-0.5 text-[#6D28D9]/60 hover:bg-[#6D28D9]/15 hover:text-[#6D28D9]"
+                                  onclick={() => void handleSelectTag(tag)}
+                                  class="cursor-pointer"
                                 >
-                                  <Icon name="x" size={10} />
+                                  #{tag}
                                 </button>
-                              {/if}
-                            </span>
-                          {/each}
-                          {#if post.authorId === activeUser.id}
-                            {#if addingTagPostId === post.id}
-                              <form
-                                class="inline-flex items-center gap-1"
-                                onsubmit={(e) => void handleAddInlinePostTag(e, post.id, post.tags)}
-                              >
-                                <input
-                                  type="text"
-                                  bind:value={postInlineTagDraft}
-                                  placeholder="new tag..."
-                                  class="w-24 rounded-full border border-[#C4B5FD] bg-white px-2.5 py-0.5 text-[11px] focus:border-[#6D4AFF] focus:outline-none"
-                                />
-                                <button
-                                  type="submit"
-                                  class="cursor-pointer rounded-full bg-[#6D4AFF] px-2 py-0.5 text-[10px] font-bold text-white"
+                                {#if post.authorId === activeUser.id}
+                                  <button
+                                    type="button"
+                                    onclick={() => void handleRemovePostTag(post.id, post.tags, tag)}
+                                    aria-label="Remove tag {tag}"
+                                    class="cursor-pointer rounded-full p-0.5 text-[#6D28D9]/60 hover:bg-[#6D28D9]/15 hover:text-[#6D28D9]"
+                                  >
+                                    <Icon name="x" size={10} />
+                                  </button>
+                                {/if}
+                              </span>
+                            {/each}
+                            {#if post.authorId === activeUser.id}
+                              {#if addingTagPostId === post.id}
+                                <form
+                                  class="inline-flex items-center gap-1"
+                                  onsubmit={(e) => void handleAddInlinePostTag(e, post.id, post.tags)}
                                 >
-                                  Add
-                                </button>
+                                  <input
+                                    type="text"
+                                    bind:value={postInlineTagDraft}
+                                    placeholder="new tag..."
+                                    class="w-24 rounded-full border border-[#C4B5FD] bg-white px-2.5 py-0.5 text-[11px] focus:border-[#6D4AFF] focus:outline-none"
+                                  />
+                                  <button
+                                    type="submit"
+                                    class="cursor-pointer rounded-full bg-[#6D4AFF] px-2 py-0.5 text-[10px] font-bold text-white"
+                                  >
+                                    Add
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onclick={() => {
+                                      addingTagPostId = null;
+                                      postInlineTagDraft = '';
+                                    }}
+                                    class="cursor-pointer text-[10px] text-slate-400 hover:text-slate-600"
+                                  >
+                                    Cancel
+                                  </button>
+                                </form>
+                              {:else}
                                 <button
                                   type="button"
                                   onclick={() => {
-                                    addingTagPostId = null;
+                                    addingTagPostId = post.id;
                                     postInlineTagDraft = '';
                                   }}
-                                  class="cursor-pointer text-[10px] text-slate-400 hover:text-slate-600"
+                                  class="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-dashed border-[#C4B5FD] px-2 py-0.5 text-[10px] font-bold text-[#6D4AFF] hover:bg-[#F3F1FF]"
                                 >
-                                  Cancel
+                                  <Icon name="plus" size={10} />
+                                  <span>Add Tag</span>
                                 </button>
-                              </form>
-                            {:else}
+                              {/if}
+                            {/if}
+                          </div>
+                        {/if}
+
+                        <!-- Instagram-Style Inline Latest Comment Preview (When Collapsed) -->
+                        {#if !commentsOpen && latestComment}
+                          <div class="space-y-1 text-[13px] leading-snug text-slate-700">
+                            {#if post.commentsCount > 1}
                               <button
                                 type="button"
-                                onclick={() => {
-                                  addingTagPostId = post.id;
-                                  postInlineTagDraft = '';
-                                }}
-                                class="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-dashed border-[#C4B5FD] px-2 py-0.5 text-[10px] font-bold text-[#6D4AFF] hover:bg-[#F3F1FF]"
+                                onclick={() => toggleComments(post.id)}
+                                class="block cursor-pointer text-xs font-medium text-slate-400 hover:text-slate-700"
                               >
-                                <Icon name="plus" size={10} />
-                                <span>Add Tag</span>
+                                View all {post.commentsCount} comments
                               </button>
                             {/if}
-                          {/if}
-                        </div>
+                            <p class="truncate">
+                              <a
+                                href={`/u/${latestComment.authorHandle}`}
+                                class="mr-1.5 font-bold text-slate-900 no-underline hover:text-[#6D28D9] hover:no-underline"
+                              >
+                                {latestComment.authorName}
+                              </a>
+                              <span>{latestComment.body}</span>
+                            </p>
+                          </div>
+                        {/if}
 
                         <!-- Threaded Comments (Instagram-style collapsible thread + quick pill input) -->
                         {#if commentsOpen}
@@ -2180,11 +2225,17 @@
                             {#each post.comments as cmt (cmt.id)}
                               <div class="flex flex-col gap-1 rounded-lg bg-white px-3 py-2 text-xs shadow-2xs">
                                 <div class="flex items-center justify-between gap-2">
-                                  <strong class="text-[#1E1B4B]">{cmt.authorName}</strong>
-                                  <span class="text-[10px] text-slate-400">{formatRelativeTime(cmt.createdAt)}</span>
+                                  <a
+                                    href={`/u/${cmt.authorHandle}`}
+                                    class="inline-flex min-w-0 items-center gap-2 no-underline hover:no-underline"
+                                  >
+                                    <Avatar name={cmt.authorName} src={cmt.authorAvatarUrl} size="xs" />
+                                    <strong class="truncate text-[#1E1B4B] hover:text-[#6D4AFF]">{cmt.authorName}</strong>
+                                  </a>
+                                  <span class="shrink-0 text-[10px] text-slate-400">{formatRelativeTime(cmt.createdAt)}</span>
                                 </div>
-                                <p class="text-slate-600">{cmt.body}</p>
-                                <div class="flex items-center gap-2 pt-0.5">
+                                <p class="pl-8 text-slate-600">{cmt.body}</p>
+                                <div class="flex items-center gap-2 pl-8 pt-0.5">
                                   <button
                                     type="button"
                                     onclick={() => void toggleLiveCommentLike(post.id, cmt.id)}
@@ -2204,14 +2255,14 @@
                                 value={commentDrafts[post.id] ?? ''}
                                 oninput={(e) =>
                                   (commentDrafts = { ...commentDrafts, [post.id]: e.currentTarget.value })}
-                                placeholder="Write a comment..."
+                                placeholder="Add a comment..."
                                 class="flex-1 rounded-full border border-[#E8EAF6] bg-white px-3.5 py-1.5 text-xs focus:border-[#6D4AFF] focus:outline-none"
                               />
                               <button
                                 type="submit"
                                 class="cursor-pointer rounded-full bg-[#6D4AFF] px-3.5 py-1.5 text-xs font-bold text-white"
                               >
-                                Reply
+                                Post
                               </button>
                             </form>
                           </div>
@@ -2271,7 +2322,7 @@
 
                   <div class="mt-3 flex items-center justify-between border-t border-[#F1F2FA] pt-2.5 text-xs">
                     <div class="flex min-w-0 items-center gap-2">
-                      <Avatar name={fp.authorName} src={fp.authorAvatarUrl} size="sm" />
+                      <Avatar name={fp.authorName} src={fp.authorAvatarUrl} size="sm" ring />
                       <div class="min-w-0">
                         <strong class="block truncate text-[11px] font-bold text-[#1E1B4B]">{fp.authorName}</strong>
                         <span class="block truncate text-[10px] text-slate-400">@{fp.authorHandle}</span>

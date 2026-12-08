@@ -16,7 +16,13 @@ export { default as Divider } from './Divider.svelte';
 export { default as Footer } from './Footer.svelte';
 export { GoogleAdHorizontal, GoogleAdVertical } from '../ads';
 export { default as HeroCarousel } from './HeroCarousel.svelte';
-export type { HeroCarouselSlide, HeroSlideStat } from './HeroCarousel.svelte';
+export type {
+  HeroCarouselConfig,
+  HeroCarouselSlide,
+  HeroSlideHighlight,
+  HeroSlideShowcaseCard,
+  HeroSlideStat,
+} from './HeroCarousel.svelte';
 export { default as Icon } from './Icon.svelte';
 export type { IconName } from './Icon.svelte';
 export { default as Input } from './Input.svelte';

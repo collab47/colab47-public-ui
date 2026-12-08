@@ -3,12 +3,14 @@
   import { page } from '$app/stores';
   import { onMount } from 'svelte';
   import { ApiError, ensureFreshSession } from '$lib/api/client';
+  import { dashboardApi } from '$lib/api/dashboard.api';
   import {
     projectsApi,
     type ApiProject,
     type ApiProjectMedia,
     type ProjectMilestoneStatus,
   } from '$lib/api/projects.api';
+  import SupervisorVerificationCard from '$lib/components/projects/SupervisorVerificationCard.svelte';
   import { getDashboardPath } from '$lib/dashboards/role-dashboards';
   import { authState, profileState, pushToast, t } from '$lib/stores';
   import { Avatar, Badge, Icon, Spinner } from '$ui';
@@ -39,6 +41,7 @@
   let commentDraft = $state('');
   let isPostingComment = $state(false);
   let isTogglingLike = $state(false);
+  let sharingMediaId = $state<string | null>(null);
 
   const isAuthor = $derived(
     Boolean(project && (project.canEdit || (activeUser && project.authorId === activeUser.id))),
@@ -133,6 +136,40 @@
     }
   }
 
+  async function handleShareMediaToFeed(mediaItem: ApiProjectMedia): Promise<void> {
+    if (!project || sharingMediaId) return;
+    sharingMediaId = mediaItem.id;
+    try {
+      await dashboardApi.createPost({
+        postType: 'project_showcase',
+        body: `Sharing ${mediaItem.kind === 'video' ? 'a video' : 'a visual'} from "${project.title}" on Collab47.`,
+        attachedProjectId: project.id,
+        tags: [],
+        media: [
+          {
+            kind: mediaItem.kind,
+            url: mediaItem.url,
+            title: mediaItem.title || project.title,
+            isCover: mediaItem.kind === 'image',
+          },
+        ],
+      });
+      pushToast({
+        tone: 'success',
+        title: 'Shared to your feed!',
+        message: `This ${mediaItem.kind} is now live on your Collab47 feed.`,
+      });
+    } catch (err) {
+      pushToast({
+        tone: 'error',
+        title: 'Could not share to feed',
+        message: err instanceof ApiError ? err.message : 'Please try again.',
+      });
+    } finally {
+      sharingMediaId = null;
+    }
+  }
+
   onMount(async () => {
     const ok = await ensureFreshSession();
     if (!ok || !authState.get().accessToken) {
@@ -221,12 +258,28 @@
       <div class="flex flex-wrap items-start justify-between gap-4 border-b border-[#F1F2FA] pb-5">
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold {project.projectFormat === 'quick'
+              ? 'bg-emerald-100 text-emerald-800'
+              : 'bg-[#EDE9FE] text-[#5B3DF5]'}">
+              {project.projectFormat === 'quick' ? 'Quick Project' : 'Advanced Project'}
+            </span>
+            {#if project.verificationStatus === 'verified'}
+              <span class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                <Icon name="shield-check" size={12} />
+                <span>Verified by {project.verifiedByName ?? 'Supervisor'}</span>
+              </span>
+            {/if}
             <Badge tone={project.workbenchStatus === 'completed' ? 'moss' : 'saffron'}>
               {project.workbenchStatus.replace('_', ' ')}
             </Badge>
             <span class="rounded-full bg-[#F3F1FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
               {project.sector}
             </span>
+            {#if project.trl ?? project.sectionData?.additionalInfo?.trl}
+              <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700">
+                TRL {project.trl ?? project.sectionData?.additionalInfo?.trl}
+              </span>
+            {/if}
             {#if project.branch}
               <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
                 {project.branch}
@@ -247,17 +300,15 @@
             {project.title}
           </h1>
 
-          <div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-            <span>
-              Posted by
-              <a
-                href={`/u/${project.authorHandle}`}
-                class="font-bold text-[#1E1B4B] no-underline hover:text-[#6D4AFF] hover:underline"
-              >
-                {project.authorName}
-              </a>
-              (@{project.authorHandle})
-            </span>
+          <div class="mt-2 flex flex-wrap items-center gap-2.5 text-xs text-slate-500">
+            <a
+              href={`/u/${project.authorHandle}`}
+              class="inline-flex items-center gap-2 font-bold text-[#1E1B4B] no-underline hover:text-[#6D4AFF] hover:underline"
+            >
+              <Avatar name={project.authorName} src={project.authorAvatarUrl} size="xs" />
+              <span>{project.authorName}</span>
+            </a>
+            <span>(@{project.authorHandle})</span>
             <span>·</span>
             <span>Published {formatDisplayDate(project.createdAt)}</span>
             <span>·</span>
@@ -327,6 +378,19 @@
                     >
                       <img src={item.url} alt={item.title} class="aspect-video w-full object-cover" />
                     </button>
+                  {/if}
+                  {#if isAuthor}
+                    <div class="flex items-center justify-end bg-white px-2.5 py-1.5">
+                      <button
+                        type="button"
+                        disabled={sharingMediaId === item.id}
+                        onclick={() => void handleShareMediaToFeed(item)}
+                        class="inline-flex cursor-pointer items-center gap-1 text-[11px] font-bold text-[#5B3DF5] hover:underline disabled:opacity-60"
+                      >
+                        <Icon name="share-2" size={11} />
+                        <span>{sharingMediaId === item.id ? 'Sharing...' : 'Share to my feed'}</span>
+                      </button>
+                    </div>
                   {/if}
                 </div>
               {/each}
@@ -400,6 +464,14 @@
             <span class="block text-[11px] font-bold text-slate-500">{$t.forms.sector}</span>
             <strong class="text-xs font-bold text-[#1E1B4B]">{project.sector}</strong>
           </div>
+          {#if project.trl ?? project.sectionData?.additionalInfo?.trl}
+            <div>
+              <span class="block text-[11px] font-bold text-slate-500">Technology Readiness Level</span>
+              <strong class="text-xs font-bold text-emerald-700">
+                TRL {project.trl ?? project.sectionData?.additionalInfo?.trl}
+              </strong>
+            </div>
+          {/if}
           {#if project.primaryStemCategory}
             <div>
               <span class="block text-[11px] font-bold text-slate-500">{$t.forms.primaryStemCategory}</span>
@@ -478,19 +550,9 @@
         {/if}
       </section>
 
-      <!-- Tags, Keywords & Skills -->
-      {#if project.tags.length > 0 || project.keywords.length > 0 || project.skills.length > 0}
+      <!-- Keywords & Skills (Hashtags intentionally kept out of public cards/feeds) -->
+      {#if project.keywords.length > 0 || project.skills.length > 0}
         <div class="flex flex-col gap-3 border-t border-[#F1F2FA] pt-4">
-          {#if project.tags.length > 0}
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[11px] font-bold text-slate-500">{$t.forms.projectTags}:</span>
-              {#each project.tags as tag (tag)}
-                <span class="rounded-full bg-[#F3F1FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#5B3DF5]">
-                  #{tag}
-                </span>
-              {/each}
-            </div>
-          {/if}
           {#if project.keywords.length > 0}
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="text-[11px] font-bold text-slate-500">Keywords:</span>
@@ -631,10 +693,16 @@
             {#each project.comments as cmt (cmt.id)}
               <div class="rounded-xl border border-[#E8EAF6] bg-[#FAF9FF] px-3.5 py-2.5 text-xs">
                 <div class="flex items-center justify-between gap-2">
-                  <strong class="text-[#1E1B4B]">{cmt.authorName}</strong>
-                  <span class="text-[10px] text-slate-400">{formatDisplayDate(cmt.createdAt)}</span>
+                  <a
+                    href={`/u/${cmt.authorHandle}`}
+                    class="inline-flex min-w-0 items-center gap-2 no-underline hover:no-underline"
+                  >
+                    <Avatar name={cmt.authorName} src={cmt.authorAvatarUrl} size="xs" />
+                    <strong class="truncate text-[#1E1B4B] hover:text-[#6D4AFF]">{cmt.authorName}</strong>
+                  </a>
+                  <span class="shrink-0 text-[10px] text-slate-400">{formatDisplayDate(cmt.createdAt)}</span>
                 </div>
-                <p class="mt-1 text-slate-700">{cmt.body}</p>
+                <p class="mt-1 pl-8 text-slate-700">{cmt.body}</p>
               </div>
             {/each}
           </div>
@@ -659,6 +727,19 @@
         </form>
       </section>
     </article>
+
+    {#if isAuthor}
+      <SupervisorVerificationCard
+        projectId={project.id}
+        verificationStatus={project.verificationStatus ?? 'unverified'}
+        verifiedByName={project.verifiedByName ?? null}
+        verifiedSupervisorType={project.verifiedSupervisorType ?? null}
+        verifications={project.verifications ?? []}
+        onRequested={async () => {
+          project = await projectsApi.getById(projectId);
+        }}
+      />
+    {/if}
   {/if}
 </div>
 

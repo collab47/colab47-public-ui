@@ -11,7 +11,7 @@
     pushToast,
     respondToProjectInvitation,
   } from '$lib/stores';
-  import { Alert, Badge, Button, Card, Icon, Spinner } from '$ui';
+  import { Alert, Avatar, Badge, Button, Card, Icon, Spinner } from '$ui';
 
   let invitation = $state<PublicInvitationPreview | null>(null);
   let loading = $state(true);
@@ -89,13 +89,16 @@
           </Badge>
         </div>
 
-        <div>
-          <h1 class="text-2xl font-extrabold text-slate-900">{invitation.projectTitle}</h1>
-          <p class="mt-1 text-sm text-slate-600">
-            <strong>{invitation.inviterName}</strong> (@{invitation.inviterHandle}) invited
-            <strong>{invitation.inviteeEmail ?? 'you'}</strong> to join as
-            <strong>{invitation.roleTitle}</strong>.
-          </p>
+        <div class="flex items-start gap-3">
+          <Avatar name={invitation.inviterName} src={invitation.inviterAvatarUrl} size="md" />
+          <div class="min-w-0">
+            <h1 class="text-2xl font-extrabold text-slate-900">{invitation.projectTitle}</h1>
+            <p class="mt-1 text-sm text-slate-600">
+              <strong>{invitation.inviterName}</strong> (@{invitation.inviterHandle}) invited
+              <strong>{invitation.inviteeEmail ?? 'you'}</strong> to join as
+              <strong>{invitation.roleTitle}</strong>.
+            </p>
+          </div>
         </div>
 
         {#if invitation.projectBrief}

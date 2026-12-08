@@ -49,6 +49,8 @@ export interface PaymentTransaction {
   purpose: PaymentPurpose;
   projectId: string | null;
   projectTitle: string | null;
+  projectFormat?: 'quick' | 'advanced' | null;
+  pricingTier?: 'standard' | 'inclusive' | null;
   slotConsumedAt: string | null;
   gateway: PaymentGateway;
   gatewayOrderId: string;
@@ -65,6 +67,62 @@ export interface PaymentTransaction {
   createdAt: string;
 }
 
+export interface ActiveProjectPack {
+  id: string;
+  projectFormat: 'quick' | 'advanced';
+  pricingTier: 'standard' | 'inclusive';
+  countryCode: string;
+  currency: string;
+  creditsTotal: number;
+  creditsUsed: number;
+  creditsRemaining: number;
+  purchasedAt: string;
+  expiresAt: string;
+  status: 'active' | 'exhausted' | 'expired';
+}
+
+export interface CountryPricingConfig {
+  id: string;
+  countryCode: string;
+  countryName: string;
+  currency: string;
+  currencySymbol: string;
+  projectFormat: 'quick' | 'advanced';
+  freeLimit: number;
+  packProjectCount: number;
+  packValidityDays: number;
+  standardPriceMinor: number;
+  standardPriceDisplay: number;
+  inclusivePriceMinor: number | null;
+  inclusivePriceDisplay: number | null;
+  inclusiveEnabled: boolean;
+  taxMode: 'exclusive' | 'inclusive' | 'none';
+  taxRateBps: number;
+  taxLabel: string;
+  pppMultiplier: number;
+  exchangeRateToInr: number;
+  isLaunchEnabled: boolean;
+  notes: string | null;
+  updatedAt: string;
+}
+
+export interface SuggestCountryPricingResponse {
+  countryCode: string;
+  currency: string;
+  currencySymbol: string;
+  incomeTier: string;
+  pppMultiplier: number;
+  exchangeRateToInr: number;
+  exchangeRateSource: 'live_api' | 'fallback';
+  suggestedStandardPriceMinor: number;
+  suggestedStandardPriceDisplay: number;
+  inclusiveEnabled: boolean;
+  taxMode: 'exclusive' | 'inclusive' | 'none';
+  taxRateBps: number;
+  taxLabel: string;
+  rationale: string;
+}
+
 export interface ProjectPostingQuota {
   freeProjectLimit: number;
   authoredProjectsCount: number;
@@ -78,10 +136,31 @@ export interface ProjectPostingQuota {
   requiresPaymentForNextProject: boolean;
   canCreateProjectNow: boolean;
   nextProjectNumber: number;
+  projectFormat?: 'quick' | 'advanced';
+  countryCode?: string;
+  countryName?: string;
+  currencySymbol?: string;
+  packProjectCount?: number;
+  packValidityDays?: number;
+  standardPriceMinor?: number;
+  standardPriceDisplay?: number;
+  inclusivePriceMinor?: number | null;
+  inclusivePriceDisplay?: number | null;
+  inclusiveEnabled?: boolean;
+  taxMode?: 'exclusive' | 'inclusive' | 'none';
+  taxRateBps?: number;
+  taxLabel?: string;
+  standardTaxMinor?: number;
+  standardTotalMinor?: number;
+  inclusiveTaxMinor?: number | null;
+  inclusiveTotalMinor?: number | null;
+  activePacks?: ActiveProjectPack[];
 }
 
 export interface BillingSummaryResponse {
   quota: ProjectPostingQuota;
+  quickQuota?: ProjectPostingQuota;
+  advancedQuota?: ProjectPostingQuota;
   recentPayments: PaymentTransaction[];
 }
 
@@ -102,6 +181,15 @@ export interface CreatePaymentOrderResponse {
   isSandbox: boolean;
   sandboxPaymentId?: string | null;
   sandboxSignature?: string | null;
+  projectFormat?: 'quick' | 'advanced';
+  pricingTier?: 'standard' | 'inclusive';
+  countryCode?: string;
+  currencySymbol?: string;
+  subtotalMinor?: number;
+  taxMinor?: number;
+  taxLabel?: string;
+  packProjectCount?: number;
+  packValidityDays?: number;
 }
 
 export interface UserMembershipSummary {
@@ -147,8 +235,15 @@ export const membershipApi = {
     });
   },
 
-  getProjectPostingQuota(): Promise<ProjectPostingQuota> {
-    return apiRequest<ProjectPostingQuota>('/membership/project-quota', {
+  getProjectPostingQuota(
+    format: 'quick' | 'advanced' = 'advanced',
+    countryCode?: string,
+  ): Promise<ProjectPostingQuota> {
+    const query = new URLSearchParams();
+    if (format) query.set('format', format);
+    if (countryCode) query.set('countryCode', countryCode);
+    const qs = query.toString();
+    return apiRequest<ProjectPostingQuota>(`/membership/project-quota${qs ? `?${qs}` : ''}`, {
       method: 'GET',
       auth: true,
     });
@@ -156,11 +251,61 @@ export const membershipApi = {
 
   createProjectPostOrder(payload?: {
     preferredMethod?: IndianPaymentMethod;
+    projectFormat?: 'quick' | 'advanced';
+    pricingTier?: 'standard' | 'inclusive';
+    inclusiveSelfDeclared?: boolean;
+    countryCode?: string;
   }): Promise<CreatePaymentOrderResponse> {
     return apiRequest<CreatePaymentOrderResponse>('/membership/payments/create-project-order', {
       method: 'POST',
       auth: true,
       body: payload ?? {},
+    });
+  },
+
+  listAdminCountryPricing(): Promise<CountryPricingConfig[]> {
+    return apiRequest<CountryPricingConfig[]>('/membership/admin/pricing', {
+      method: 'GET',
+      auth: true,
+    });
+  },
+
+  upsertAdminCountryPricing(payload: {
+    countryCode: string;
+    countryName: string;
+    currency: string;
+    currencySymbol: string;
+    projectFormat: 'quick' | 'advanced';
+    freeLimit: number;
+    packProjectCount: number;
+    packValidityDays?: number;
+    standardPriceMinor: number;
+    inclusivePriceMinor?: number | null;
+    inclusiveEnabled?: boolean;
+    taxMode?: 'exclusive' | 'inclusive' | 'none';
+    taxRateBps?: number;
+    taxLabel?: string;
+    pppMultiplier?: number;
+    exchangeRateToInr?: number;
+    isLaunchEnabled?: boolean;
+    notes?: string | null;
+  }): Promise<CountryPricingConfig> {
+    return apiRequest<CountryPricingConfig>('/membership/admin/pricing', {
+      method: 'PUT',
+      auth: true,
+      body: payload,
+    });
+  },
+
+  suggestAdminCountryPricing(payload: {
+    countryCode: string;
+    currency?: string;
+    incomeTier?: 'low' | 'lower_middle' | 'upper_middle' | 'high';
+  }): Promise<SuggestCountryPricingResponse> {
+    return apiRequest<SuggestCountryPricingResponse>('/membership/admin/pricing/suggest', {
+      method: 'POST',
+      auth: true,
+      body: payload,
     });
   },
 

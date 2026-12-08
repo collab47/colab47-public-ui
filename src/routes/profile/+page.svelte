@@ -148,6 +148,8 @@
     { value: 'industry', label: 'Industry' },
     { value: 'startup', label: 'Startup' },
     { value: 'government', label: 'Government' },
+    { value: 'investor_vc', label: 'Investors / VC' },
+    { value: 'incubator', label: 'Incubators / Accelerator' },
     { value: 'others', label: 'Others' },
   ];
 
@@ -321,6 +323,8 @@
     'industry',
     'startup',
     'government',
+    'investor_vc',
+    'incubator',
     'others',
   ]);
 
@@ -1231,17 +1235,12 @@
                 <div
                   class="relative h-24 w-24 overflow-hidden rounded-full bg-white ring-4 ring-white shadow-lg sm:h-28 sm:w-28"
                 >
-                  {#if avatarUrl || profile.avatarUrl}
-                    <img
-                      src={avatarUrl || profile.avatarUrl || ''}
-                      alt={profile.name}
-                      class="h-full w-full object-cover"
-                    />
-                  {:else}
-                    <div class="flex h-full w-full items-center justify-center bg-[#EDE9FE]">
-                      <Avatar name={profile.name} src={null} size="lg" />
-                    </div>
-                  {/if}
+                  <Avatar
+                    name={profile.name}
+                    src={avatarUrl || profile.avatarUrl}
+                    size="full"
+                    class="border-0 bg-[#EDE9FE] text-2xl sm:text-3xl"
+                  />
 
                   {#if uploadingAvatar}
                     <div class="absolute inset-0 flex items-center justify-center bg-black/45">
@@ -1430,7 +1429,7 @@
               hint="Select one or more roles (e.g., Researcher + Startup). The first selected role is your primary persona."
               options={accountTypeOptions}
               bind:selected={accountTypes}
-              max={8}
+              max={10}
             />
 
             <Select

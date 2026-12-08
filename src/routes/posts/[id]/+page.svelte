@@ -135,8 +135,8 @@
   {:else}
     <article class="flex flex-col gap-4 overflow-hidden rounded-2xl border border-[#E8EAF6] bg-white p-5 shadow-xs sm:p-6">
       <div class="flex items-center justify-between gap-3">
-        <a href={`/u/${post.authorHandle}`} class="flex min-w-0 items-center gap-3 no-underline hover:no-underline">
-          <Avatar name={post.authorName} src={post.authorAvatarUrl} size="md" />
+        <a href={`/u/${post.authorHandle}`} class="flex min-w-0 items-center gap-2.5 no-underline hover:no-underline">
+          <Avatar name={post.authorName} src={post.authorAvatarUrl} size="sm" ring />
           <div class="min-w-0">
             <strong class="block truncate text-sm font-extrabold text-[#1E1B4B] hover:text-[#6D4AFF]">
               {post.authorName}
@@ -178,7 +178,7 @@
         />
       {/if}
 
-      {#if post.tags.length > 0}
+      {#if post.tags.length > 0 && !post.projectId && post.postType !== 'project_showcase'}
         <div class="flex flex-wrap gap-1.5">
           {#each post.tags as tag (tag)}
             <span class="rounded-full bg-[#F3F1FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#5B3DF5]">
@@ -211,8 +211,13 @@
           </h3>
           {#each post.comments as cmt (cmt.id)}
             <div class="rounded-xl bg-[#F8F9FE] px-3.5 py-2.5 text-xs">
-              <strong class="text-[#1E1B4B]">{cmt.authorName}</strong>
-              <p class="mt-0.5 text-slate-600">{cmt.body}</p>
+              <div class="flex items-center gap-2">
+                <a href={`/u/${cmt.authorHandle}`} class="inline-flex min-w-0 items-center gap-2 no-underline hover:no-underline">
+                  <Avatar name={cmt.authorName} src={cmt.authorAvatarUrl} size="xs" />
+                  <strong class="truncate text-[#1E1B4B] hover:text-[#6D4AFF]">{cmt.authorName}</strong>
+                </a>
+              </div>
+              <p class="mt-1 pl-8 text-slate-600">{cmt.body}</p>
             </div>
           {/each}
         </div>

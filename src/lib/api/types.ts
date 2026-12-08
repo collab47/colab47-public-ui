@@ -8,6 +8,8 @@ export type PublicRoleCode =
   | 'industry'
   | 'startup'
   | 'government'
+  | 'investor_vc'
+  | 'incubator'
   | 'others';
 
 export type AccountType = PublicRoleCode | 'institution' | 'mentor';

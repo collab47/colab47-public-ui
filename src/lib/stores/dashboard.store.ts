@@ -13,6 +13,7 @@ import {
   type CreateProjectPayload,
   type InviteContributorPayload,
   type InviteContributorResult,
+  type ProjectVerificationStatus,
   type UpdateProjectPayload,
 } from '$lib/api/projects.api';
 import type { AccountType } from '$lib/api/types';
@@ -35,6 +36,12 @@ export interface ProjectMediaItem {
 
 export interface DashboardProject {
   id: string;
+  shortId?: string;
+  projectFormat?: 'quick' | 'advanced';
+  visibility?: string;
+  verificationStatus?: ProjectVerificationStatus;
+  verifiedByName?: string | null;
+  verifiedSupervisorType?: 'academic' | 'industry' | null;
   title: string;
   brief: string;
   sector: string;
@@ -43,6 +50,7 @@ export interface DashboardProject {
   authorId?: string;
   authorName: string;
   authorHandle: string;
+  authorAvatarUrl?: string | null;
   membershipRole?: 'owner' | 'contributor';
   canEdit?: boolean;
   contributorsCount: number;
@@ -220,6 +228,12 @@ function formatRelativeDate(iso: string): string {
 function mapApiProjectToDashboard(project: ApiProject): DashboardProject {
   return {
     id: project.id,
+    shortId: project.shortId,
+    projectFormat: project.projectFormat ?? 'advanced',
+    visibility: project.visibility,
+    verificationStatus: project.verificationStatus ?? 'unverified',
+    verifiedByName: project.verifiedByName ?? null,
+    verifiedSupervisorType: project.verifiedSupervisorType ?? null,
     title: project.title,
     brief: project.brief,
     sector: project.sector,
@@ -228,6 +242,7 @@ function mapApiProjectToDashboard(project: ApiProject): DashboardProject {
     authorId: project.authorId,
     authorName: project.authorName,
     authorHandle: project.authorHandle,
+    authorAvatarUrl: project.authorAvatarUrl ?? null,
     membershipRole: project.membershipRole,
     canEdit: project.canEdit ?? project.membershipRole === 'owner',
     contributorsCount: project.contributorsCount,

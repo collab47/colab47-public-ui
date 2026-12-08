@@ -34,6 +34,7 @@ export interface ApiProjectInvitation {
   inviterId: string;
   inviterName: string;
   inviterHandle: string;
+  inviterAvatarUrl?: string | null;
   inviteeUserId: string | null;
   inviteeEmail: string | null;
   inviteeRegistered: boolean;
@@ -54,6 +55,7 @@ export interface ApiProjectComment {
   authorName: string;
   authorHandle: string;
   authorRole: string;
+  authorAvatarUrl?: string | null;
   body: string;
   createdAt: string;
 }
@@ -67,8 +69,43 @@ export type ProjectStemCategory =
   | 'emerging_and_interdisciplinary_technologies';
 
 export type ProjectWorkbenchStatus = 'idea' | 'ongoing' | 'completed' | 'on_hold';
-export type ProjectVisibility = 'public' | 'connections_only' | 'private_link';
+export type ProjectVisibility = 'public' | 'private' | 'connections_only' | 'private_link';
+export type ProjectFormat = 'quick' | 'advanced';
+export type ProjectVerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected';
+export type SupervisorType = 'academic' | 'industry';
 export type ProjectMilestoneStatus = 'pending' | 'in_progress' | 'completed' | 'on_hold';
+
+export interface SupervisorCandidate {
+  id: string;
+  name: string;
+  handle: string;
+  headline: string | null;
+  accountType: string;
+  college: string | null;
+  avatarUrl: string | null;
+}
+
+export interface ApiProjectVerification {
+  id: string;
+  projectId: string;
+  projectTitle: string;
+  projectShortId: string;
+  projectFormat: ProjectFormat;
+  requesterId: string;
+  requesterName: string;
+  requesterHandle: string;
+  supervisorId: string;
+  supervisorName: string;
+  supervisorHandle: string;
+  supervisorAvatarUrl: string | null;
+  supervisorType: SupervisorType;
+  requestNote: string | null;
+  verificationScope: string | null;
+  reviewerRemarks: string | null;
+  status: 'pending' | 'verified' | 'rejected' | 'revoked';
+  requestedAt: string;
+  reviewedAt: string | null;
+}
 
 export interface ProjectMilestoneInput {
   id?: string;
@@ -98,6 +135,14 @@ export interface ProjectOptionItem {
   parentId?: string | null;
 }
 
+export interface ProjectDeclaration {
+  id: string;
+  version: string;
+  title: string;
+  content: string;
+  updatedAt: string;
+}
+
 export interface ProjectEditorOptions {
   sectors: ProjectOptionItem[];
   stemCategories: ProjectOptionItem[];
@@ -108,6 +153,7 @@ export interface ProjectEditorOptions {
   institutions: ProjectOptionItem[];
   organizations: ProjectOptionItem[];
   skills: ProjectOptionItem[];
+  currentDeclaration?: ProjectDeclaration;
 }
 
 export interface ProjectSponsorItem {
@@ -136,6 +182,7 @@ export interface ProjectSectionMediaItem {
   caption: string;
   mimeType?: string;
   fileSizeBytes?: number;
+  sharedToFeed?: boolean;
 }
 
 export interface ProjectDesignStandardItem {
@@ -175,15 +222,27 @@ export interface ProjectSectionData {
     media: ProjectSectionMediaItem[];
     description: string;
   };
+  testingAssembly?: {
+    media: ProjectSectionMediaItem[];
+    description: string;
+  };
   prototypeTesting?: {
     media: ProjectSectionMediaItem[];
     description: string;
+  };
+  prototypeShowcasing?: {
+    media: ProjectSectionMediaItem[];
+    description: string;
+  };
+  quickEvidence?: {
+    media: ProjectSectionMediaItem[];
   };
   additionalInfo?: {
     publications: string[];
     patents: string[];
     awards: string[];
     remarks: string;
+    trl?: number | null;
   };
 }
 
@@ -218,8 +277,19 @@ export interface ApiProject {
   status: 'idea' | 'ongoing' | 'in_progress' | 'completed';
   workbenchStatus: string;
   visibility: string;
+  projectFormat?: ProjectFormat;
+  verificationStatus?: ProjectVerificationStatus;
+  verifiedByUserId?: string | null;
+  verifiedByName?: string | null;
+  verifiedByHandle?: string | null;
+  verifiedSupervisorType?: SupervisorType | null;
+  verifiedAt?: string | null;
+  verifications?: ApiProjectVerification[];
   isDraft: boolean;
   confidentialityWarningAcknowledged: boolean;
+  declarationVersion?: string | null;
+  declarationAcceptedAt?: string | null;
+  trl?: number | null;
   isPinned: boolean;
   deliverableUrl: string | null;
   sectionData?: ProjectSectionData;
@@ -227,6 +297,7 @@ export interface ApiProject {
   authorId: string;
   authorName: string;
   authorHandle: string;
+  authorAvatarUrl?: string | null;
   membershipRole: 'owner' | 'contributor';
   canEdit: boolean;
   contributorsCount: number;
@@ -281,12 +352,16 @@ export interface CreateProjectPayload {
   visibility?: ProjectVisibility;
   isDraft?: boolean;
   confidentialityWarningAcknowledged?: boolean;
+  declarationAccepted?: boolean;
+  declarationVersion?: string | null;
+  trl?: number | null;
   isPinned?: boolean;
   deliverableUrl?: string;
   tags?: string[];
   milestones?: ProjectMilestoneInput[];
   media?: CreateProjectMediaPayload[];
   sectionData?: ProjectSectionData;
+  projectFormat?: ProjectFormat;
   markPortfolioGenerated?: boolean;
 }
 
@@ -320,10 +395,14 @@ export interface UpdateProjectPayload {
   visibility?: ProjectVisibility;
   isDraft?: boolean;
   confidentialityWarningAcknowledged?: boolean;
+  declarationAccepted?: boolean;
+  declarationVersion?: string | null;
+  trl?: number | null;
   isPinned?: boolean;
   deliverableUrl?: string | null;
   milestones?: ProjectMilestoneInput[];
   sectionData?: ProjectSectionData;
+  projectFormat?: ProjectFormat;
   markPortfolioGenerated?: boolean;
 }
 
@@ -349,6 +428,7 @@ export interface PublicInvitationPreview {
   projectBrief: string;
   inviterName: string;
   inviterHandle: string;
+  inviterAvatarUrl?: string | null;
   inviteeEmail: string | null;
   inviteeRegistered: boolean;
   roleTitle: string;
@@ -359,15 +439,78 @@ export interface PublicInvitationPreview {
 }
 
 export const projectsApi = {
-  getPostingQuota(): Promise<ProjectPostingQuota> {
-    return apiRequest<ProjectPostingQuota>('/projects/posting-quota', {
+  getPostingQuota(
+    format: ProjectFormat = 'advanced',
+    countryCode?: string,
+  ): Promise<ProjectPostingQuota> {
+    const query = new URLSearchParams();
+    if (format) query.set('format', format);
+    if (countryCode) query.set('countryCode', countryCode);
+    const qs = query.toString();
+    return apiRequest<ProjectPostingQuota>(`/projects/posting-quota${qs ? `?${qs}` : ''}`, {
       method: 'GET',
       auth: true,
     });
   },
 
+  searchSupervisors(q = ''): Promise<SupervisorCandidate[]> {
+    const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
+    return apiRequest<SupervisorCandidate[]>(`/projects/supervisors/search${qs}`, {
+      method: 'GET',
+      auth: true,
+    });
+  },
+
+  requestSupervisorVerification(
+    projectId: string,
+    payload: {
+      supervisorUserId?: string;
+      supervisorEmail?: string;
+      supervisorType: SupervisorType;
+      requestNote?: string;
+    },
+  ): Promise<ApiProjectVerification> {
+    return apiRequest<ApiProjectVerification>(`/projects/${projectId}/verification-requests`, {
+      method: 'POST',
+      auth: true,
+      body: payload,
+    });
+  },
+
+  listIncomingVerifications(): Promise<ApiProjectVerification[]> {
+    return apiRequest<ApiProjectVerification[]>('/projects/verifications/incoming', {
+      method: 'GET',
+      auth: true,
+    });
+  },
+
+  respondToVerification(
+    verificationId: string,
+    payload: {
+      action: 'verify' | 'reject';
+      verificationScope?: string;
+      reviewerRemarks?: string;
+    },
+  ): Promise<ApiProjectVerification> {
+    return apiRequest<ApiProjectVerification>(
+      `/projects/verifications/${verificationId}/respond`,
+      {
+        method: 'POST',
+        auth: true,
+        body: payload,
+      },
+    );
+  },
+
   getOptions(): Promise<ProjectEditorOptions> {
     return apiRequest<ProjectEditorOptions>('/projects/options', { method: 'GET', auth: true });
+  },
+
+  getCurrentDeclaration(): Promise<ProjectDeclaration> {
+    return apiRequest<ProjectDeclaration>('/projects/declaration/current', {
+      method: 'GET',
+      auth: false,
+    });
   },
 
   listMine(): Promise<ApiProject[]> {

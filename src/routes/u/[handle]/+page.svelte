@@ -110,17 +110,12 @@
             <div
               class="relative -mt-12 h-24 w-24 shrink-0 overflow-hidden rounded-full bg-white ring-4 ring-white shadow-lg sm:-mt-16 sm:h-28 sm:w-28"
             >
-              {#if profile.avatarUrl}
-                <img
-                  src={profile.avatarUrl}
-                  alt={profile.name}
-                  class="h-full w-full object-cover"
-                />
-              {:else}
-                <div class="flex h-full w-full items-center justify-center bg-[#EDE9FE]">
-                  <Avatar name={profile.name} src={null} size="lg" />
-                </div>
-              {/if}
+              <Avatar
+                name={profile.name}
+                src={profile.avatarUrl}
+                size="full"
+                class="border-0 bg-[#EDE9FE] text-2xl sm:text-3xl"
+              />
             </div>
 
             <div class="hero-card__meta pt-3">

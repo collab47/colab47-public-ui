@@ -2,14 +2,16 @@
   import { page } from '$app/stores';
   import { onMount } from 'svelte';
   import { ApiError, ensureFreshSession } from '$lib/api/client';
+  import { dashboardApi } from '$lib/api/dashboard.api';
   import {
     projectsApi,
     type ApiProject,
     type ProjectSectionData,
     type ProjectSectionMediaItem,
   } from '$lib/api/projects.api';
+  import SupervisorVerificationCard from '$lib/components/projects/SupervisorVerificationCard.svelte';
   import { authState, pushToast } from '$lib/stores';
-  import { Badge, Icon, SeoHead, Spinner, Wordmark } from '$ui';
+  import { Avatar, Badge, Icon, SeoHead, Spinner, Wordmark } from '$ui';
   import ProjectStepperIllustration from '$lib/components/projects/ProjectStepperIllustration.svelte';
 
   const shortId = $derived($page.params.shortId ?? '');
@@ -18,8 +20,35 @@
   let loadError = $state('');
   let project = $state<ApiProject | null>(null);
   let lightboxItem = $state<{ kind: 'image' | 'video'; url: string; caption?: string } | null>(null);
+  let updatingVisibility = $state(false);
+  let sharingMediaId = $state<string | null>(null);
+  let verifyScope = $state('');
+  let verifyRemarks = $state('');
+  let respondingVerification = $state(false);
 
   const sd = $derived<ProjectSectionData>((project?.sectionData ?? {}) as ProjectSectionData);
+  const isQuickProject = $derived(project?.projectFormat === 'quick');
+  const pendingVerificationForViewer = $derived.by(() => {
+    const uid = $authState.user?.id;
+    if (!uid || !project?.verifications) return null;
+    return project.verifications.find((v) => v.supervisorId === uid && v.status === 'pending') ?? null;
+  });
+
+  const TRL_DESCRIPTIONS: Record<number, string> = {
+    1: 'TRL 1 — Basic principles observed',
+    2: 'TRL 2 — Technology concept formulated',
+    3: 'TRL 3 — Experimental proof of concept',
+    4: 'TRL 4 — Technology validated in lab',
+    5: 'TRL 5 — Technology validated in relevant environment',
+    6: 'TRL 6 — Technology demonstrated in relevant environment',
+    7: 'TRL 7 — System prototype demonstration in operational environment',
+    8: 'TRL 8 — System complete and qualified',
+    9: 'TRL 9 — Actual system proven in operational environment',
+  };
+
+  const resolvedTrl = $derived<number | null>(project?.trl ?? sd.additionalInfo?.trl ?? null);
+  const testingAssemblyData = $derived(sd.testingAssembly ?? sd.prototypeTesting);
+  const prototypeShowcaseData = $derived(sd.prototypeShowcasing);
 
   const coverImage = $derived(
     project?.media.find((m) => m.kind === 'image' && m.isCover) ??
@@ -59,6 +88,101 @@
 
   function hasMedia(list: ProjectSectionMediaItem[] | undefined): boolean {
     return Boolean(list && list.length > 0);
+  }
+
+  async function togglePortfolioVisibility(): Promise<void> {
+    if (!project || !project.canEdit || updatingVisibility) return;
+    const nextVisibility = project.visibility === 'private' ? 'public' : 'private';
+    updatingVisibility = true;
+    try {
+      const updated = await projectsApi.update(project.id, { visibility: nextVisibility });
+      project = updated;
+      pushToast({
+        tone: 'success',
+        title: nextVisibility === 'public' ? 'Portfolio is now Public' : 'Portfolio is now Private',
+        message:
+          nextVisibility === 'public'
+            ? 'Anyone with this link and investors on Collab47 can view this portfolio.'
+            : 'Only you, your collaborators, and your assigned supervisor can view this portfolio.',
+      });
+    } catch (err) {
+      pushToast({
+        tone: 'error',
+        title: 'Could not update visibility',
+        message: err instanceof ApiError ? err.message : 'Please try again.',
+      });
+    } finally {
+      updatingVisibility = false;
+    }
+  }
+
+  async function sharePortfolioMediaToFeed(item: ProjectSectionMediaItem, sectionLabel: string): Promise<void> {
+    if (!project || sharingMediaId) return;
+    sharingMediaId = item.id;
+    try {
+      const caption = item.caption?.trim();
+      const body = caption
+        ? `${caption}\n\nFrom "${project.title}" (${sectionLabel}) — view full portfolio on Collab47.`
+        : `Sharing ${item.kind === 'video' ? 'a video' : 'a visual'} from "${project.title}" (${sectionLabel}) on Collab47.`;
+      await dashboardApi.createPost({
+        postType: 'project_showcase',
+        body,
+        attachedProjectId: project.id,
+        tags: [],
+        media: [
+          {
+            kind: item.kind,
+            url: item.url,
+            title: caption || `${project.title} — ${sectionLabel}`,
+            isCover: item.kind === 'image',
+          },
+        ],
+      });
+      pushToast({
+        tone: 'success',
+        title: 'Shared to your feed!',
+        message: `This ${item.kind} is now live on your Collab47 feed (without hashtags).`,
+      });
+    } catch (err) {
+      pushToast({
+        tone: 'error',
+        title: 'Could not share to feed',
+        message: err instanceof ApiError ? err.message : 'Please try again.',
+      });
+    } finally {
+      sharingMediaId = null;
+    }
+  }
+
+  async function handleSupervisorDecision(action: 'verify' | 'reject'): Promise<void> {
+    if (!project || !pendingVerificationForViewer || respondingVerification) return;
+    respondingVerification = true;
+    try {
+      const updatedRecord = await projectsApi.respondToVerification(pendingVerificationForViewer.id, {
+        action,
+        verificationScope: verifyScope.trim() || undefined,
+        reviewerRemarks: verifyRemarks.trim() || undefined,
+      });
+      project = await projectsApi.getPortfolioByShortId(shortId, { auth: true });
+      verifyScope = '';
+      verifyRemarks = '';
+      pushToast({
+        tone: action === 'verify' ? 'success' : 'info',
+        title: action === 'verify' ? 'Portfolio Verified!' : 'Verification Declined',
+        message:
+          action === 'verify'
+            ? `Your ${updatedRecord.supervisorType === 'industry' ? 'Industry' : 'Academic'} Supervisor Verified badge is now displayed on this portfolio.`
+            : 'The project owner has been notified of your decision.',
+      });
+    } catch (err) {
+      pushToast({
+        tone: 'error',
+        title: 'Verification action failed',
+        message: err instanceof ApiError ? err.message : 'Please try again.',
+      });
+    } finally {
+      respondingVerification = false;
+    }
   }
   const portfolioSeoDescription = $derived(
     (project?.problemStatement || project?.brief || 'Verified STEM project portfolio on Collab47.').slice(0, 160),
@@ -126,6 +250,17 @@
           <span>Print / Save PDF</span>
         </button>
         {#if project.canEdit}
+          <button
+            type="button"
+            disabled={updatingVisibility}
+            onclick={() => void togglePortfolioVisibility()}
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition disabled:opacity-60 {project.visibility === 'private'
+              ? 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'}"
+          >
+            <Icon name={project.visibility === 'private' ? 'lock' : 'globe'} size={14} />
+            <span>{project.visibility === 'private' ? 'Private (Switch to Public)' : 'Public (Switch to Private)'}</span>
+          </button>
           <a
             href={`/projects/${project.id}/edit`}
             class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#5B3DF5] via-[#6D4AFF] to-[#7C3AED] px-4 py-2 text-xs font-bold text-white no-underline shadow-sm transition hover:brightness-105 hover:no-underline"
@@ -152,6 +287,64 @@
       <p class="text-xs">{loadError}</p>
     </div>
   {:else}
+    <!-- Supervisor Verification Review Panel (visible only to the assigned pending supervisor) -->
+    {#if pendingVerificationForViewer}
+      <section class="rounded-3xl border-2 border-emerald-300 bg-emerald-50/80 p-5 shadow-xs print:hidden">
+        <div class="flex items-start gap-3">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+            <Icon name="shield-check" size={20} />
+          </span>
+          <div class="min-w-0 flex-1">
+            <h2 class="text-base font-extrabold text-emerald-950">
+              Supervisor Verification Requested ({pendingVerificationForViewer.supervisorType === 'industry' ? 'Industry' : 'Academic'} Supervisor)
+            </h2>
+            <p class="mt-0.5 text-xs text-emerald-900">
+              {project.authorName} sent this portfolio to you for verification. Review the project details below and confirm if it authentically represents their work.
+            </p>
+            {#if pendingVerificationForViewer.requestNote}
+              <p class="mt-2 rounded-xl border border-emerald-200 bg-white/80 px-3 py-2 text-xs italic text-emerald-900">
+                Note from submitter: "{pendingVerificationForViewer.requestNote}"
+              </p>
+            {/if}
+            <div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <input
+                type="text"
+                bind:value={verifyScope}
+                placeholder="Scope reviewed (e.g., Prototype demo & lab log)"
+                class="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-emerald-600"
+              />
+              <input
+                type="text"
+                bind:value={verifyRemarks}
+                placeholder="Optional supervisor remarks..."
+                class="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-emerald-600"
+              />
+            </div>
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={respondingVerification}
+                onclick={() => void handleSupervisorDecision('verify')}
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
+              >
+                <Icon name="check-circle" size={14} />
+                <span>{respondingVerification ? 'Submitting...' : 'Verify Portfolio'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={respondingVerification}
+                onclick={() => void handleSupervisorDecision('reject')}
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60"
+              >
+                <Icon name="x" size={14} />
+                <span>Decline</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    {/if}
+
     <article class="overflow-hidden rounded-3xl border border-[#DDD6FE] bg-white shadow-[0_14px_40px_rgba(91,61,245,0.08)]">
       <!-- Branded Portfolio Header -->
       <div class="bg-gradient-to-b from-[#FAF9FF] via-[#F5F3FF]/80 to-white px-6 pt-5 pb-6 sm:px-8">
@@ -159,15 +352,39 @@
           <div class="flex flex-wrap items-center gap-3">
             <Wordmark size="sm" />
             <span class="hidden h-5 w-px bg-[#C4B5FD] sm:inline-block"></span>
-            <span class="text-xs font-extrabold text-[#1E1B4B]">Verified Project Portfolio</span>
+            <span class="text-xs font-extrabold text-[#1E1B4B]">
+              {isQuickProject ? 'Quick Project Portfolio' : 'Advanced Project Portfolio'}
+            </span>
             <span class="rounded-full bg-[#EDE9FE] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#4C1D95]">
               {project.shortId}
             </span>
           </div>
-          <ProjectStepperIllustration />
+          {#if !isQuickProject}
+            <ProjectStepperIllustration />
+          {/if}
         </div>
 
         <div class="mt-4 flex flex-wrap items-center gap-2">
+          {#if project.verificationStatus === 'verified'}
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 text-xs font-extrabold text-white shadow-xs">
+              <Icon name="shield-check" size={13} />
+              <span>
+                Verified by {project.verifiedByName ?? 'Supervisor'} ·
+                {project.verifiedSupervisorType === 'industry' ? 'Industry' : 'Academic'} Supervisor
+              </span>
+            </span>
+          {:else if project.verificationStatus === 'pending'}
+            <span class="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-3 py-0.5 text-xs font-bold text-amber-800">
+              <Icon name="clock" size={12} />
+              <span>Verification Pending</span>
+            </span>
+          {/if}
+          {#if project.visibility === 'private'}
+            <span class="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-slate-100 px-3 py-0.5 text-xs font-bold text-slate-700">
+              <Icon name="lock" size={12} />
+              <span>Private Portfolio</span>
+            </span>
+          {/if}
           <Badge tone={project.workbenchStatus === 'completed' ? 'moss' : 'saffron'}>
             {project.workbenchStatus === 'idea'
               ? 'Idea Stage'
@@ -175,6 +392,11 @@
                 ? 'Completed'
                 : 'Ongoing'}
           </Badge>
+          {#if resolvedTrl}
+            <span class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-0.5 text-xs font-extrabold text-emerald-700">
+              TRL {resolvedTrl}
+            </span>
+          {/if}
           {#each project.broadDomains.length > 0 ? project.broadDomains : [project.sector] as domain (domain)}
             <span class="rounded-full bg-[#EDE9FE] px-3 py-0.5 text-xs font-bold text-[#5B3DF5]">
               {domain}
@@ -186,15 +408,18 @@
           {project.title}
         </h1>
 
-        <p class="mt-2 text-xs font-semibold text-slate-600">
-          Created by
-          <a href={`/u/${project.authorHandle}`} class="font-extrabold text-[#5B3DF5] hover:underline">
-            {project.authorName}
+        <div class="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
+          <a
+            href={`/u/${project.authorHandle}`}
+            class="inline-flex items-center gap-2 font-extrabold text-[#5B3DF5] no-underline hover:underline"
+          >
+            <Avatar name={project.authorName} src={project.authorAvatarUrl} size="xs" />
+            <span>{project.authorName}</span>
           </a>
           {#if project.keywords.length > 0}
-            · Keywords: {project.keywords.join(', ')}
+            <span>· Keywords: {project.keywords.join(', ')}</span>
           {/if}
-        </p>
+        </div>
 
         {#if coverImage}
           <div class="mt-5 overflow-hidden rounded-2xl border border-[#DDD6FE] bg-[#FAF9FF]">
@@ -269,15 +494,24 @@
 
             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div class="flex items-center gap-2.5 rounded-xl border border-[#ECEAF9] bg-[#FAF9FF] px-3.5 py-2.5 text-xs">
-                <Icon name="user" size={16} class="text-[#5B3DF5]" />
+                <Avatar name={project.authorName} src={project.authorAvatarUrl} size="sm" />
                 <div>
                   <strong class="block font-extrabold text-[#1E1B4B]">{project.authorName}</strong>
                   <span class="text-slate-500">Project Lead</span>
                 </div>
               </div>
               {#each sd.teamMembers ?? [] as member (member.id)}
+                {@const matchedContributor = project.contributors.find(
+                  (c) =>
+                    (member.email && c.email && c.email.toLowerCase() === member.email.toLowerCase()) ||
+                    (member.name && c.name.toLowerCase() === member.name.toLowerCase()),
+                )}
                 <div class="flex items-center gap-2.5 rounded-xl border border-[#ECEAF9] bg-[#FAF9FF] px-3.5 py-2.5 text-xs">
-                  <Icon name="user" size={16} class="text-[#5B3DF5]" />
+                  <Avatar
+                    name={member.name || 'Team Member'}
+                    src={matchedContributor?.avatarUrl ?? null}
+                    size="sm"
+                  />
                   <div>
                     <strong class="block font-extrabold text-[#1E1B4B]">{member.name || 'Team Member'}</strong>
                     <span class="text-slate-500">{member.affiliation || 'Collaborator'}</span>
@@ -309,20 +543,61 @@
           </section>
         {/if}
 
-        <!-- Step 3: Project Details -->
-        {#if sd.projectNeed?.description || hasMedia(sd.projectNeed?.media) || sd.preliminaryDesign?.description || hasMedia(sd.preliminaryDesign?.media) || sd.detailedDesign?.description || hasMedia(sd.detailedDesign?.media) || (sd.detailedDesign?.standards?.length ?? 0) > 0 || (sd.detailedDesign?.bom?.length ?? 0) > 0}
+        <!-- Quick Project Evidence Section (2 pictures + 1 video) -->
+        {#if isQuickProject && hasMedia(sd.quickEvidence?.media)}
+          <section class="flex flex-col gap-3 rounded-2xl border border-[#DDD6FE] bg-white p-5">
+            <h2 class="flex items-center gap-2 text-base font-extrabold text-[#1E1B4B]">
+              <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                <Icon name="image" size={18} />
+              </span>
+              <span>Project Evidence</span>
+            </h2>
+            <div class="flex flex-col gap-4">
+              {#each sd.quickEvidence?.media ?? [] as item (item.id)}
+                <div class="overflow-hidden rounded-xl border border-[#DDD6FE] bg-[#FAF9FF]">
+                  {#if item.kind === 'video'}
+                    <video src={item.url} controls class="aspect-video w-full object-cover">
+                      <track kind="captions" />
+                    </video>
+                  {:else}
+                    <button type="button" onclick={() => (lightboxItem = item)} class="block w-full cursor-pointer">
+                      <img src={item.url} alt={item.caption || 'Project evidence'} class="max-h-[420px] w-full object-cover" />
+                    </button>
+                  {/if}
+                  <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                    <span class="text-xs font-semibold text-slate-600">{item.caption || (item.kind === 'video' ? 'Evidence video' : 'Evidence photo')}</span>
+                    {#if project.canEdit}
+                      <button
+                        type="button"
+                        disabled={sharingMediaId === item.id}
+                        onclick={() => void sharePortfolioMediaToFeed(item, 'Project Evidence')}
+                        class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#DDD6FE] bg-white px-2.5 py-1 text-[11px] font-bold text-[#5B3DF5] transition hover:bg-[#EDE9FE] disabled:opacity-60 print:hidden"
+                      >
+                        <Icon name="share-2" size={12} />
+                        <span>{sharingMediaId === item.id ? 'Sharing...' : 'Share to my feed'}</span>
+                      </button>
+                    {/if}
+                  </div>
+                </div>
+              {/each}
+            </div>
+          </section>
+        {/if}
+
+        <!-- Step 3: Design -->
+        {#if !isQuickProject && (sd.projectNeed?.description || hasMedia(sd.projectNeed?.media) || sd.preliminaryDesign?.description || hasMedia(sd.preliminaryDesign?.media) || sd.detailedDesign?.description || hasMedia(sd.detailedDesign?.media) || (sd.detailedDesign?.standards?.length ?? 0) > 0 || (sd.detailedDesign?.bom?.length ?? 0) > 0)}
           <section class="flex flex-col gap-5 rounded-2xl border border-[#DDD6FE] bg-white p-5">
             <h2 class="flex items-center gap-2 text-base font-extrabold text-[#1E1B4B]">
               <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
                 <Icon name="cog" size={18} />
               </span>
-              <span>Step 3: Project Details</span>
+              <span>Step 3: Design</span>
             </h2>
 
             {#each [
               { title: '1. Project Need', icon: 'target' as const, data: sd.projectNeed },
               { title: '2. Preliminary Design', icon: 'monitor-box' as const, data: sd.preliminaryDesign },
-              { title: '3. Detailed Design', icon: 'cog' as const, data: sd.detailedDesign },
+              { title: '3. Detail Design', icon: 'cog' as const, data: sd.detailedDesign },
             ] as sub (sub.title)}
               {#if sub.data?.description || hasMedia(sub.data?.media)}
                 <div class="flex flex-col gap-3 rounded-xl border border-[#ECEAF9] bg-[#FAF9FF]/50 p-4">
@@ -347,9 +622,20 @@
                               <img src={item.url} alt={item.caption || sub.title} class="aspect-video w-full object-cover" />
                             </button>
                           {/if}
-                          {#if item.caption}
-                            <p class="px-3 py-1.5 text-xs font-semibold text-slate-600">{item.caption}</p>
-                          {/if}
+                          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
+                            <span class="text-xs font-semibold text-slate-600">{item.caption || (item.kind === 'video' ? 'Video' : 'Photo')}</span>
+                            {#if project.canEdit}
+                              <button
+                                type="button"
+                                disabled={sharingMediaId === item.id}
+                                onclick={() => void sharePortfolioMediaToFeed(item, sub.title)}
+                                class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#DDD6FE] bg-[#FAF9FF] px-2 py-0.5 text-[11px] font-bold text-[#5B3DF5] hover:bg-[#EDE9FE] disabled:opacity-60 print:hidden"
+                              >
+                                <Icon name="share-2" size={11} />
+                                <span>{sharingMediaId === item.id ? 'Sharing...' : 'Share to my feed'}</span>
+                              </button>
+                            {/if}
+                          </div>
                         </div>
                       {/each}
                     </div>
@@ -435,9 +721,20 @@
                         <img src={item.url} alt={item.caption || 'Manufacturing'} class="aspect-video w-full object-cover" />
                       </button>
                     {/if}
-                    {#if item.caption}
-                      <p class="px-3 py-1.5 text-xs font-semibold text-slate-600">{item.caption}</p>
-                    {/if}
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
+                      <span class="text-xs font-semibold text-slate-600">{item.caption || (item.kind === 'video' ? 'Video' : 'Photo')}</span>
+                      {#if project.canEdit}
+                        <button
+                          type="button"
+                          disabled={sharingMediaId === item.id}
+                          onclick={() => void sharePortfolioMediaToFeed(item, 'Manufacturing')}
+                          class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#DDD6FE] bg-white px-2 py-0.5 text-[11px] font-bold text-[#5B3DF5] hover:bg-[#EDE9FE] disabled:opacity-60 print:hidden"
+                        >
+                          <Icon name="share-2" size={11} />
+                          <span>{sharingMediaId === item.id ? 'Sharing...' : 'Share to my feed'}</span>
+                        </button>
+                      {/if}
+                    </div>
                   </div>
                 {/each}
               </div>
@@ -450,18 +747,18 @@
           </section>
         {/if}
 
-        <!-- Step 5: Prototype Assembly & Testing -->
-        {#if sd.prototypeTesting?.description || hasMedia(sd.prototypeTesting?.media)}
+        <!-- Step 5: Assembly and Testing -->
+        {#if testingAssemblyData?.description || hasMedia(testingAssemblyData?.media)}
           <section class="flex flex-col gap-3 rounded-2xl border border-[#DDD6FE] bg-white p-5">
             <h2 class="flex items-center gap-2 text-base font-extrabold text-[#1E1B4B]">
               <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
                 <Icon name="wrench-screwdriver" size={18} />
               </span>
-              <span>Step 5: Prototype Assembly &amp; Testing</span>
+              <span>Step 5: Assembly and Testing</span>
             </h2>
-            {#if hasMedia(sd.prototypeTesting?.media)}
+            {#if hasMedia(testingAssemblyData?.media)}
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {#each sd.prototypeTesting?.media ?? [] as item (item.id)}
+                {#each testingAssemblyData?.media ?? [] as item (item.id)}
                   <div class="overflow-hidden rounded-xl border border-[#DDD6FE] bg-[#FAF9FF]">
                     {#if item.kind === 'video'}
                       <video src={item.url} controls class="aspect-video w-full object-cover">
@@ -469,33 +766,104 @@
                       </video>
                     {:else}
                       <button type="button" onclick={() => (lightboxItem = item)} class="block w-full cursor-pointer">
-                        <img src={item.url} alt={item.caption || 'Prototype testing'} class="aspect-video w-full object-cover" />
+                        <img src={item.url} alt={item.caption || 'Assembly and testing'} class="aspect-video w-full object-cover" />
                       </button>
                     {/if}
-                    {#if item.caption}
-                      <p class="px-3 py-1.5 text-xs font-semibold text-slate-600">{item.caption}</p>
-                    {/if}
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
+                      <span class="text-xs font-semibold text-slate-600">{item.caption || (item.kind === 'video' ? 'Video' : 'Photo')}</span>
+                      {#if project.canEdit}
+                        <button
+                          type="button"
+                          disabled={sharingMediaId === item.id}
+                          onclick={() => void sharePortfolioMediaToFeed(item, 'Assembly & Testing')}
+                          class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#DDD6FE] bg-white px-2 py-0.5 text-[11px] font-bold text-[#5B3DF5] hover:bg-[#EDE9FE] disabled:opacity-60 print:hidden"
+                        >
+                          <Icon name="share-2" size={11} />
+                          <span>{sharingMediaId === item.id ? 'Sharing...' : 'Share to my feed'}</span>
+                        </button>
+                      {/if}
+                    </div>
                   </div>
                 {/each}
               </div>
             {/if}
-            {#if sd.prototypeTesting?.description}
+            {#if testingAssemblyData?.description}
               <p class="whitespace-pre-line text-sm leading-relaxed text-[#1E1B4B]">
-                {sd.prototypeTesting.description}
+                {testingAssemblyData.description}
               </p>
             {/if}
           </section>
         {/if}
 
-        <!-- Step 6: Additional Information -->
-        {#if (sd.additionalInfo?.publications?.length ?? 0) > 0 || (sd.additionalInfo?.patents?.length ?? 0) > 0 || (sd.additionalInfo?.awards?.length ?? 0) > 0 || sd.additionalInfo?.remarks}
+        <!-- Step 6: Prototype Showcase -->
+        {#if prototypeShowcaseData?.description || hasMedia(prototypeShowcaseData?.media)}
+          <section class="flex flex-col gap-3 rounded-2xl border border-[#DDD6FE] bg-white p-5">
+            <h2 class="flex items-center gap-2 text-base font-extrabold text-[#1E1B4B]">
+              <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                <Icon name="rocket" size={18} />
+              </span>
+              <span>Step 6: Prototype Showcase</span>
+            </h2>
+            {#if hasMedia(prototypeShowcaseData?.media)}
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {#each prototypeShowcaseData?.media ?? [] as item (item.id)}
+                  <div class="overflow-hidden rounded-xl border border-[#DDD6FE] bg-[#FAF9FF]">
+                    {#if item.kind === 'video'}
+                      <video src={item.url} controls class="aspect-video w-full object-cover">
+                        <track kind="captions" />
+                      </video>
+                    {:else}
+                      <button type="button" onclick={() => (lightboxItem = item)} class="block w-full cursor-pointer">
+                        <img src={item.url} alt={item.caption || 'Prototype showcase'} class="aspect-video w-full object-cover" />
+                      </button>
+                    {/if}
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
+                      <span class="text-xs font-semibold text-slate-600">{item.caption || (item.kind === 'video' ? 'Video' : 'Photo')}</span>
+                      {#if project.canEdit}
+                        <button
+                          type="button"
+                          disabled={sharingMediaId === item.id}
+                          onclick={() => void sharePortfolioMediaToFeed(item, 'Prototype Showcase')}
+                          class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#DDD6FE] bg-white px-2 py-0.5 text-[11px] font-bold text-[#5B3DF5] hover:bg-[#EDE9FE] disabled:opacity-60 print:hidden"
+                        >
+                          <Icon name="share-2" size={11} />
+                          <span>{sharingMediaId === item.id ? 'Sharing...' : 'Share to my feed'}</span>
+                        </button>
+                      {/if}
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            {/if}
+            {#if prototypeShowcaseData?.description}
+              <p class="whitespace-pre-line text-sm leading-relaxed text-[#1E1B4B]">
+                {prototypeShowcaseData.description}
+              </p>
+            {/if}
+          </section>
+        {/if}
+
+        <!-- Step 7: IP and Technology Readiness Level -->
+        {#if resolvedTrl !== null || (sd.additionalInfo?.publications?.length ?? 0) > 0 || (sd.additionalInfo?.patents?.length ?? 0) > 0 || (sd.additionalInfo?.awards?.length ?? 0) > 0 || sd.additionalInfo?.remarks}
           <section class="flex flex-col gap-4 rounded-2xl border border-[#DDD6FE] bg-white p-5">
             <h2 class="flex items-center gap-2 text-base font-extrabold text-[#1E1B4B]">
               <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
                 <Icon name="trophy" size={18} />
               </span>
-              <span>Step 6: Additional Information</span>
+              <span>Step 7: IP and Technology Readiness Level</span>
             </h2>
+
+            {#if resolvedTrl !== null}
+              <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
+                <h3 class="flex items-center gap-1.5 text-xs font-extrabold uppercase text-emerald-700">
+                  <Icon name="bar-chart-up" size={14} />
+                  <span>Technology Readiness Level (TRL)</span>
+                </h3>
+                <p class="mt-1 text-sm font-bold text-emerald-950">
+                  {TRL_DESCRIPTIONS[resolvedTrl] ?? `TRL ${resolvedTrl}`}
+                </p>
+              </div>
+            {/if}
 
             {#if sd.additionalInfo?.publications && sd.additionalInfo.publications.length > 0}
               <div>
@@ -556,6 +924,22 @@
 
       <div class="h-3 w-full bg-gradient-to-r from-[#4338CA] via-[#6D4AFF] to-[#A855F7]" aria-hidden="true"></div>
     </article>
+
+    <!-- Owner Supervisor Verification Section -->
+    {#if project.canEdit}
+      <div class="print:hidden">
+        <SupervisorVerificationCard
+          projectId={project.id}
+          verificationStatus={project.verificationStatus ?? 'unverified'}
+          verifiedByName={project.verifiedByName ?? null}
+          verifiedSupervisorType={project.verifiedSupervisorType ?? null}
+          verifications={project.verifications ?? []}
+          onRequested={async () => {
+            project = await projectsApi.getPortfolioByShortId(shortId, { auth: true });
+          }}
+        />
+      </div>
+    {/if}
   {/if}
 </div>
 

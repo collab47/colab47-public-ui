@@ -1,0 +1,76 @@
+{
+  "autoplayDuration": 6000,
+  "slides": [
+    {
+      "id": "slide-1",
+      "badge": "India's Own Product Innovation Platform",
+      "titlePrimary": "Your Innovation.",
+      "titleSecondary": "Your Identity.",
+      "highlights": [
+        {
+          "icon": "handshake",
+          "highlight": "Collaborate",
+          "text": "across academia & industry"
+        },
+        {
+          "icon": "boxes",
+          "highlight": "Design, develop and build",
+          "text": "real-world products, materials and technologies"
+        },
+        {
+          "icon": "award",
+          "highlight": "Showcase",
+          "text": "what you have built — proof of work over resume"
+        }
+      ],
+      "showcaseCards": [
+        {
+          "id": "applied-sciences",
+          "title": "Applied Sciences",
+          "icon": "flask",
+          "image": "/images/slider/applied-sciences.jpg",
+          "alt": "Applied Sciences — Chemistry flasks and molecular structure"
+        },
+        {
+          "id": "manufacturing-prototyping",
+          "title": "Manufacturing & Prototyping",
+          "icon": "cog",
+          "image": "/images/slider/manufacturing-prototyping.jpg",
+          "alt": "Manufacturing & Prototyping — 3D printing mechanical gear prototype"
+        },
+        {
+          "id": "product-development",
+          "title": "Product Development",
+          "icon": "boxes",
+          "image": "/images/slider/product-development.jpg",
+          "alt": "Product Development — CAD engineering and physical prototype"
+        },
+        {
+          "id": "advanced-materials",
+          "title": "Advanced Materials",
+          "icon": "layers",
+          "image": "/images/slider/advanced-materials.jpg",
+          "alt": "Advanced Materials — Cellular lattice compression testing"
+        }
+      ],
+      "stats": [
+        {
+          "value": "8",
+          "label": "Roles"
+        },
+        {
+          "value": "25",
+          "label": "Domains"
+        },
+        {
+          "value": "86",
+          "label": "STEM Fields"
+        },
+        {
+          "value": "100%",
+          "label": "Proof of Work"
+        }
+      ]
+    }
+  ]
+}

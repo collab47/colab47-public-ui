@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { PageData } from './$types';
   import { getDashboardPath } from '$lib/dashboards/role-dashboards';
   import { currentUser, isAuthenticated, t } from '$lib/stores';
   import {
@@ -7,65 +8,19 @@
     Footer,
     GoogleAdHorizontal,
     HeroCarousel,
-    type HeroCarouselSlide,
     Icon,
     type IconName,
     SeoHead,
   } from '$ui';
 
+  let { data }: { data: PageData } = $props();
+
   const continueHref = $derived(
     $currentUser ? getDashboardPath($currentUser.accountType) : '/dashboard',
   );
 
-  const heroSlides = $derived<readonly HeroCarouselSlide[]>([
-    {
-      id: 'hero-slide-1',
-      badge: $t.home.heroBadge,
-      titlePrimary: $t.home.heroTitlePrimary,
-      titleSecondary: $t.home.heroTitleSecondary,
-      subtitle: $t.home.heroSubtitle,
-      description: $t.home.heroDescription,
-      stats: [
-        { value: '25', label: 'Domains' },
-        { value: '86', label: 'STEM Fields' },
-        { value: '100%', label: 'Proof of Work' },
-      ],
-      ctaPrompt:
-        "Ready to showcase your builds and collaborate across India's R&D ecosystem? Create your free Collab47 account in under a minute.",
-    },
-    {
-      id: 'hero-slide-2',
-      badge: $t.home.heroBadge,
-      titlePrimary: 'Build & Share',
-      titleSecondary: 'Real Deliverables.',
-      subtitle: 'Proof of work over resume claims — from campus idea to verified impact.',
-      description:
-        'Share your creativity, designs, prototypes, hardware builds, and test results inside a structured Project Workspace.',
-      stats: [
-        { value: '7 Steps', label: 'Project Flow' },
-        { value: 'Design & Prototype', label: 'Deliverables' },
-        { value: 'Verified', label: 'Contributor Badges' },
-      ],
-      ctaPrompt:
-        'Turn every prototype, experiment, and design into an attested public innovation portfolio.',
-    },
-    {
-      id: 'hero-slide-3',
-      badge: $t.home.heroBadge,
-      titlePrimary: 'Collaborate Across',
-      titleSecondary: 'Academia & Industry.',
-      subtitle: 'Bridge students, researchers, startups, mentors, and national missions.',
-      description:
-        'Connect across 8 ecosystem roles with structured mentorship, real-world challenges, and verified contributor attribution for Viksit Bharat 2047.',
-      stats: [
-        { value: '8 Roles', label: 'Ecosystem' },
-        { value: 'Mentors', label: '& Labs' },
-        { value: 'DPDP', label: '2023 Compliant' },
-      ],
-      ctaPrompt:
-        'Join builders, scientists, faculty, and startups solving real-world challenges together.',
-    },
-  ]);
+  const heroSlides = $derived(data.sliderConfig.slides);
+  const heroAutoplayDuration = $derived(data.sliderConfig.autoplayDuration ?? 6000);
 
   let highlightsScrollEl = $state<HTMLDivElement | null>(null);
   let canScrollPrev = $state(false);
@@ -261,26 +216,16 @@
   title={`Collab47: ${$t.home.heroTitlePrimary} ${$t.home.heroTitleSecondary}`}
   description="Welcome to India's own Innovation Platform. Connect students, academic faculty, researchers, startups, and industry to showcase verified projects, designs, and prototypes towards Viksit Bharat 2047."
   canonicalPath="/"
-  image="/images/carasoul-bg.png"
-  imageAlt="Collab47 — Welcome to India's own Innovation Platform"
+  image="/images/slider/applied-sciences.jpg"
+  imageAlt="Collab47 — India's Own Product Innovation Platform"
   jsonLd={homeJsonLd}
 />
 
-<svelte:head>
-  <link
-    rel="preload"
-    as="image"
-    type="image/png"
-    href="/images/carasoul-bg.png"
-    fetchpriority="high"
-  />
-</svelte:head>
-
 <main class="w-full bg-[#070312] text-white">
-  <!-- Section 1: Revamped Dark Futuristic Hero Carousel (styled after new-dashboard.jpeg) -->
+  <!-- Section 1: Configurable JSON-Driven Hero Slider (styled after landing-slider.jpeg) -->
   <HeroCarousel
     slides={heroSlides}
-    autoplayDuration={6000}
+    autoplayDuration={heroAutoplayDuration}
     isAuthenticated={$isAuthenticated}
     userName={$currentUser?.name ?? ''}
     userAvatarUrl={$currentUser?.avatarUrl}

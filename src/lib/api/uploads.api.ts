@@ -54,12 +54,135 @@ export const uploadsApi = {
     contentType: string;
     folder?: UploadFolder;
     sizeBytes?: number;
+    expectedKind?: 'image' | 'video';
   }): Promise<PresignPostUploadResponse> {
     return apiRequest<PresignPostUploadResponse>('/uploads/presign-post', {
       method: 'POST',
       auth: true,
       body: payload,
     });
+  },
+
+  /**
+   * Uploads a single file with real-time XHR upload progress (0–100%), enforcing
+   * optional `expectedKind` ('image' | 'video') on both presigned POST and backend fallback.
+   */
+  async uploadFileWithProgress(
+    file: File,
+    folder: UploadFolder = 'projects',
+    options?: {
+      expectedKind?: 'image' | 'video';
+      onProgress?: (percent: number) => void;
+    },
+  ): Promise<UploadedMediaItem> {
+    const expectedKind = options?.expectedKind;
+    const onProgress = options?.onProgress;
+
+    const xhrPost = (
+      url: string,
+      form: FormData,
+      headers?: Record<string, string>,
+    ): Promise<{ status: number; responseText: string }> =>
+      new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', url, true);
+        if (headers) {
+          for (const [k, v] of Object.entries(headers)) {
+            xhr.setRequestHeader(k, v);
+          }
+        }
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            onProgress?.(Math.min(99, Math.round((ev.loaded / ev.total) * 100)));
+          }
+        };
+        xhr.onload = () => resolve({ status: xhr.status, responseText: xhr.responseText });
+        xhr.onerror = () => reject(new Error('Network upload error'));
+        xhr.onabort = () => reject(new Error('Upload cancelled'));
+        xhr.send(form);
+      });
+
+    try {
+      const contentType = file.type || 'application/octet-stream';
+      const presigned = await this.presignPostUpload({
+        fileName: file.name,
+        contentType,
+        folder,
+        sizeBytes: file.size,
+        expectedKind,
+      });
+
+      const form = new FormData();
+      Object.entries(presigned.fields).forEach(([key, value]) => {
+        form.append(key, value);
+      });
+      form.append('Content-Type', presigned.contentType);
+      form.append('file', file);
+
+      const postRes = await xhrPost(presigned.url, form);
+      if (postRes.status < 200 || postRes.status >= 300) {
+        throw new ApiError({
+          statusCode: postRes.status || 502,
+          errorCode: 'RAILWAY_BUCKET_POST_FAILED',
+          message: 'Direct upload to Railway Bucket failed.',
+        });
+      }
+      onProgress?.(100);
+      return {
+        key: presigned.key,
+        url: presigned.publicUrl,
+        contentType: presigned.contentType,
+        sizeBytes: file.size,
+        kind: presigned.kind,
+        originalName: file.name,
+        folder,
+        storage: 'railway_bucket',
+      };
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        (err.statusCode === 400 || err.statusCode === 401 || err.statusCode === 403)
+      ) {
+        throw err;
+      }
+
+      const formData = new FormData();
+      formData.append('files', file, file.name);
+      const token = authState.get().accessToken;
+      const headers: Record<string, string> = { Accept: 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      const params = new URLSearchParams({ folder });
+      if (expectedKind) params.set('expectedKind', expectedKind);
+      const url = `${getApiBaseUrl()}/uploads/media?${params.toString()}`;
+
+      const fallbackRes = await xhrPost(url, formData, headers);
+      if (fallbackRes.status < 200 || fallbackRes.status >= 300) {
+        let payload: ApiErrorPayload;
+        try {
+          payload = JSON.parse(fallbackRes.responseText) as ApiErrorPayload;
+        } catch {
+          payload = {
+            statusCode: fallbackRes.status || 500,
+            errorCode: 'UPLOAD_FAILED',
+            message: 'Failed to upload media.',
+          };
+        }
+        throw new ApiError(payload);
+      }
+
+      onProgress?.(100);
+      const parsed = JSON.parse(fallbackRes.responseText) as { items?: UploadedMediaItem[] };
+      const uploaded = parsed.items?.[0];
+      if (!uploaded) {
+        throw new ApiError({
+          statusCode: 500,
+          errorCode: 'UPLOAD_EMPTY_RESPONSE',
+          message: 'Upload completed without returning media details.',
+        });
+      }
+      return uploaded;
+    }
   },
 
   /**

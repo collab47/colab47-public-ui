@@ -9,6 +9,7 @@
     type CreateProjectPayload,
     type ProjectBomRowItem,
     type ProjectCollaboratorRequirement,
+    type ProjectDeclaration,
     type ProjectDesignStandardItem,
     type ProjectEditorOptions,
     type ProjectSectionData,
@@ -18,7 +19,9 @@
     type ProjectWorkbenchStatus,
     type UpdateProjectPayload,
   } from '$lib/api/projects.api';
+  import { dashboardApi } from '$lib/api/dashboard.api';
   import { uploadsApi } from '$lib/api/uploads.api';
+  import { FULL_PROJECT_DECLARATION, TRL_LEVEL_OPTIONS } from '$lib/data/project-declaration';
   import { FALLBACK_INDIAN_INSTITUTIONS } from '$lib/data/indian-institutions';
   import { SKILL_CATEGORIES_CATALOG } from '$lib/data/skills-catalog';
   import { getDashboardPath } from '$lib/dashboards/role-dashboards';
@@ -30,8 +33,11 @@
     t,
   } from '$lib/stores';
   import { Icon, Spinner, Wordmark, type IconName } from '$ui';
+  import FixedSectionMediaSlots from './FixedSectionMediaSlots.svelte';
+  import ProjectDeclarationBox from './ProjectDeclarationBox.svelte';
+  import ProjectDevelopmentGuideline from './ProjectDevelopmentGuideline.svelte';
   import ProjectStepperIllustration from './ProjectStepperIllustration.svelte';
-  import SectionMediaUploader from './SectionMediaUploader.svelte';
+  import SupervisorVerificationCard from './SupervisorVerificationCard.svelte';
 
   interface Props {
     mode: 'create' | 'edit';
@@ -40,7 +46,7 @@
 
   let { mode, projectId }: Props = $props();
 
-  type StepNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  type StepNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
   interface StepDefinition {
     step: StepNumber;
@@ -52,6 +58,9 @@
     subtitle: string;
     icon: IconName;
   }
+
+  const FALLBACK_DECLARATION: ProjectDeclaration = FULL_PROJECT_DECLARATION;
+  const TRL_OPTIONS = TRL_LEVEL_OPTIONS;
 
   const STEPS: ReadonlyArray<StepDefinition> = [
     {
@@ -71,17 +80,17 @@
       navTitle: 'Team',
       shortLabel: 'Step 2: Team',
       ribbonTitle: 'Step 2: Project Team',
-      subtitle: 'Add your project team, invite members and search for collaborators.',
+      subtitle: 'Add your project team, invite members, and search for collaborators.',
       icon: 'users',
     },
     {
       step: 3,
       index: 3,
-      title: 'Project Details',
-      navTitle: 'Details',
-      shortLabel: 'Step 3: Details',
-      ribbonTitle: 'Step 3: Project Details',
-      subtitle: 'Provide key details of your project with supporting visuals, design information and component list.',
+      title: 'Design',
+      navTitle: 'Design',
+      shortLabel: 'Step 3: Design',
+      ribbonTitle: 'Step 3: Design',
+      subtitle: 'Document project need, preliminary design, and detailed design with standards and BOM.',
       icon: 'cog',
     },
     {
@@ -91,37 +100,47 @@
       navTitle: 'Manufacturing',
       shortLabel: 'Step 4: Manufacturing',
       ribbonTitle: 'Step 4: Manufacturing',
-      subtitle: 'Provide details of the manufacturing, fabrication or production of the project.',
+      subtitle: 'Provide details of the manufacturing, fabrication, or production of the project.',
       icon: 'factory',
     },
     {
       step: 5,
       index: 5,
-      title: 'Prototype Assembly & Testing',
-      navTitle: 'Prototype',
-      shortLabel: 'Step 5: Prototype',
-      ribbonTitle: 'Step 5: Prototype Assembly & Testing',
-      subtitle: 'Provide details of the assembly and testing of the prototype.',
+      title: 'Assembly and Testing',
+      navTitle: 'Assembly & Testing',
+      shortLabel: 'Step 5: Assembly & Testing',
+      ribbonTitle: 'Step 5: Assembly and Testing',
+      subtitle: 'Document system assembly, integration, calibration, and test validation.',
       icon: 'wrench-screwdriver',
     },
     {
       step: 6,
       index: 6,
-      title: 'Additional Information',
-      navTitle: 'Additional',
-      shortLabel: 'Step 6: Additional',
-      ribbonTitle: 'Step 6: Additional Information',
-      subtitle: 'Provide additional information related to the project, such as publications, patents, awards, etc.',
-      icon: 'trophy',
+      title: 'Prototype Showcase',
+      navTitle: 'Prototype Showcase',
+      shortLabel: 'Step 6: Prototype Showcase',
+      ribbonTitle: 'Step 6: Prototype Showcase',
+      subtitle: 'Provide evidence of the functional prototypes.',
+      icon: 'rocket',
     },
     {
       step: 7,
       index: 7,
+      title: 'IP and Technology Readiness Level',
+      navTitle: 'IP and TRL',
+      shortLabel: 'Step 7: IP and TRL',
+      ribbonTitle: 'Step 7: IP and Technology Readiness Level',
+      subtitle: 'Provide publications, patents, awards, and the Technology Readiness Level (TRL 1–9).',
+      icon: 'trophy',
+    },
+    {
+      step: 8,
+      index: 8,
       title: 'Portfolio',
       navTitle: 'Portfolio',
-      shortLabel: 'Step 7: Portfolio',
-      ribbonTitle: 'Step 7: Portfolio',
-      subtitle: 'Generate a consolidated project portfolio from the information provided in Steps 1–6.',
+      shortLabel: 'Step 8: Portfolio',
+      ribbonTitle: 'Step 8: Portfolio',
+      subtitle: 'Generate a consolidated project portfolio from the information provided in Steps 1–7.',
       icon: 'file-down',
     },
   ];
@@ -165,8 +184,13 @@
   let loadError = $state('');
   let options = $state<ProjectEditorOptions | null>(null);
   let loadedProject = $state<ApiProject | null>(null);
+  let currentDeclaration = $state<ProjectDeclaration>(FALLBACK_DECLARATION);
 
-  // Active Step (1..7)
+  // Project Development Guideline intro screen (first screen in create mode; toggleable anytime)
+  let guidelineOverride = $state<boolean | null>(null);
+  const showGuidelineScreen = $derived(guidelineOverride ?? mode === 'create');
+
+  // Active Step (1..8)
   let activeStep = $state<StepNumber>(1);
   const activeStepMeta = $derived(STEPS.find((s) => s.step === activeStep) ?? STEPS[0]!);
   const progressPercent = $derived(Math.round((activeStepMeta.index / STEPS.length) * 100));
@@ -175,9 +199,13 @@
   let savedProjectId = $state<string | null>(null);
   let savedShortId = $state<string | null>(null);
   let portfolioGeneratedAt = $state<string | null>(null);
+  let portfolioVisibility = $state<'public' | 'private'>('public');
   let isDraft = $state(true);
   let lastSavedAt = $state<string | null>(null);
   let sentInviteEmails = $state<string[]>([]);
+  let showTrlGuide = $state(false);
+  let coverSharedToFeed = $state(false);
+  let isSharingCover = $state(false);
 
   // Saving / submitting state
   let isSaving = $state(false);
@@ -194,6 +222,7 @@
     5: '',
     6: '',
     7: '',
+    8: '',
   });
   let snapshotsInitialized = $state(false);
   let unsavedDialogTargetStep = $state<StepNumber | null>(null);
@@ -224,8 +253,11 @@
   let coverPhotoSize = $state<number | undefined>(undefined);
   let coverPhotoSavedId = $state<string | undefined>(undefined);
   let isUploadingCover = $state(false);
+  let coverUploadProgress = $state(0);
   let coverInputEl = $state<HTMLInputElement | null>(null);
   let declarationAccepted = $state(false);
+  let declarationVersion = $state<string>(FALLBACK_DECLARATION.version);
+  let previouslyAcceptedDeclarationVersion = $state<string | null>(null);
 
   // ==================== STEP 2: PROJECT TEAM ====================
   let teamMembers = $state<ProjectTeamMemberEntry[]>([
@@ -238,7 +270,7 @@
   let openCollabDomainId = $state<string | null>(null);
   let openCollabSkillId = $state<string | null>(null);
 
-  // ==================== STEP 3: PROJECT DETAILS ====================
+  // ==================== STEP 3: PROJECT DETAIL ====================
   let projectNeedMedia = $state<ProjectSectionMediaItem[]>([]);
   let projectNeedDescription = $state('');
 
@@ -258,14 +290,19 @@
   let manufacturingMedia = $state<ProjectSectionMediaItem[]>([]);
   let manufacturingDescription = $state('');
 
-  // ==================== STEP 5: PROTOTYPE ASSEMBLY & TESTING ====================
-  let prototypeMedia = $state<ProjectSectionMediaItem[]>([]);
-  let prototypeDescription = $state('');
+  // ==================== STEP 5: ASSEMBLY AND TESTING ====================
+  let testingAssemblyMedia = $state<ProjectSectionMediaItem[]>([]);
+  let testingAssemblyDescription = $state('');
 
-  // ==================== STEP 6: ADDITIONAL INFORMATION ====================
+  // ==================== STEP 6: PROTOTYPE SHOWCASE ====================
+  let prototypeShowcaseMedia = $state<ProjectSectionMediaItem[]>([]);
+  let prototypeShowcaseDescription = $state('');
+
+  // ==================== STEP 7: IP AND TRL ====================
   let publications = $state<string[]>(['']);
   let patents = $state<string[]>(['']);
   let awards = $state<string[]>(['']);
+  let trl = $state<number | null>(null);
   let additionalRemarks = $state('');
 
   // ==================== DERIVED OPTIONS & HELPERS ====================
@@ -301,13 +338,26 @@
     return Array.from(merged);
   });
 
+  const declarationError = $derived.by(() => {
+    if (!hasAttemptedFinalSubmit) return null;
+    if (!declarationAccepted) {
+      return 'Scroll to the bottom of the declaration and check "I/We agree" before submitting.';
+    }
+    if (declarationVersion !== currentDeclaration.version) {
+      return `Please agree to the current declaration version (v${currentDeclaration.version}).`;
+    }
+    return null;
+  });
+
   function getStepErrors(step: StepNumber): string[] {
     if (step === 1) {
       const errs: string[] = [];
       if (!title.trim()) errs.push('Project Title is mandatory (item 1).');
       if (!problemStatement.trim()) errs.push('Problem description is mandatory (item 2).');
       if (selectedDomains.length === 0) errs.push('Select at least one Domain (item 5).');
-      if (!declarationAccepted) errs.push('Accept the Declaration (item 9).');
+      if (!declarationAccepted || declarationVersion !== currentDeclaration.version) {
+        errs.push(`Read and agree to the current Declaration v${currentDeclaration.version} (item 9).`);
+      }
       return errs;
     }
 
@@ -341,34 +391,42 @@
         errs.push('Provide Preliminary Design description or upload media (item 2).');
       }
       if (!detailedDesignDescription.trim() && detailedDesignMedia.length === 0) {
-        errs.push('Provide Detailed Design description or upload media (item 3).');
+        errs.push('Provide Detail Design description or upload media (item 3).');
       }
       return errs;
     }
 
     if (step === 4) {
       if (!manufacturingDescription.trim() && manufacturingMedia.length === 0) {
-        return ['Provide Manufacturing details description or upload media.'];
+        return ['Provide Manufacturing description or upload media.'];
       }
       return [];
     }
 
     if (step === 5) {
-      if (!prototypeDescription.trim() && prototypeMedia.length === 0) {
-        return ['Provide Prototype Assembly & Testing description or upload media.'];
+      if (!testingAssemblyDescription.trim() && testingAssemblyMedia.length === 0) {
+        return ['Provide Assembly and Testing description or upload media.'];
       }
       return [];
     }
 
     if (step === 6) {
-      const hasAnyAdditional =
+      if (!prototypeShowcaseDescription.trim() && prototypeShowcaseMedia.length === 0) {
+        return ['Provide Prototype Showcase evidence (photo/video or description).'];
+      }
+      return [];
+    }
+
+    if (step === 7) {
+      const hasAnyIpOrTrl =
+        trl !== null ||
         publications.some((v) => v.trim().length > 0) ||
         patents.some((v) => v.trim().length > 0) ||
         awards.some((v) => v.trim().length > 0) ||
         additionalRemarks.trim().length > 0;
-      if (!hasAnyAdditional) {
+      if (!hasAnyIpOrTrl) {
         return [
-          'Provide at least one entry in Publications, Patents, Awards, or Additional Remarks.',
+          'Select a Technology Readiness Level (TRL) or provide at least one entry in Publications, Patents, Awards, or Remarks.',
         ];
       }
       return [];
@@ -378,7 +436,7 @@
   }
 
   const allStepValidationFailures = $derived.by<StepValidationFailure[]>(() => {
-    const mandatorySteps: StepNumber[] = [1, 2, 3, 4, 5, 6];
+    const mandatorySteps: StepNumber[] = [1, 2, 3, 4, 5, 6, 7];
     const failures: StepValidationFailure[] = [];
     for (const stepNum of mandatorySteps) {
       const messages = getStepErrors(stepNum);
@@ -391,7 +449,7 @@
   });
 
   const isStepComplete = (step: StepNumber): boolean => {
-    if (step === 7) return Boolean(savedShortId && (portfolioGeneratedAt || !isDraft));
+    if (step === 8) return Boolean(savedShortId && (portfolioGeneratedAt || !isDraft));
     return getStepErrors(step).length === 0;
   };
 
@@ -421,11 +479,12 @@
     return fallback;
   }
 
-  function populateFromProject(project: ApiProject): void {
+  function populateFromProject(project: ApiProject, activeDecl: ProjectDeclaration): void {
     loadedProject = project;
     savedProjectId = project.id;
     savedShortId = project.shortId;
     portfolioGeneratedAt = project.portfolioGeneratedAt ?? null;
+    portfolioVisibility = project.visibility === 'private' ? 'private' : 'public';
     isDraft = project.isDraft;
 
     title = project.title ?? '';
@@ -448,7 +507,8 @@
       projectStatus = 'ongoing';
     }
 
-    const cover = project.media.find((m) => m.kind === 'image' && m.isCover) ??
+    const cover =
+      project.media.find((m) => m.kind === 'image' && m.isCover) ??
       project.media.find((m) => m.kind === 'image');
     if (cover) {
       coverPhotoUrl = cover.url;
@@ -458,7 +518,14 @@
       coverPhotoSavedId = cover.id;
     }
 
-    declarationAccepted = Boolean(project.confidentialityWarningAcknowledged);
+    const savedVer = project.declarationVersion ?? null;
+    previouslyAcceptedDeclarationVersion = savedVer;
+    const matchesCurrentVersion = !savedVer || savedVer === activeDecl.version;
+    declarationAccepted = Boolean(
+      (project.confidentialityWarningAcknowledged || Boolean(project.declarationAcceptedAt)) &&
+        matchesCurrentVersion,
+    );
+    declarationVersion = matchesCurrentVersion ? activeDecl.version : savedVer ?? '';
 
     const sd = (project.sectionData ?? {}) as ProjectSectionData;
     solution = sd.solution ?? project.expectedDeliverables ?? '';
@@ -520,8 +587,13 @@
     manufacturingMedia = [...(sd.manufacturing?.media ?? [])];
     manufacturingDescription = sd.manufacturing?.description ?? '';
 
-    prototypeMedia = [...(sd.prototypeTesting?.media ?? [])];
-    prototypeDescription = sd.prototypeTesting?.description ?? '';
+    // Backward compatible hydration: prefer testingAssembly, fall back to legacy prototypeTesting
+    const testingSource = sd.testingAssembly ?? sd.prototypeTesting;
+    testingAssemblyMedia = [...(testingSource?.media ?? [])];
+    testingAssemblyDescription = testingSource?.description ?? '';
+
+    prototypeShowcaseMedia = [...(sd.prototypeShowcasing?.media ?? [])];
+    prototypeShowcaseDescription = sd.prototypeShowcasing?.description ?? '';
 
     publications =
       sd.additionalInfo?.publications && sd.additionalInfo.publications.length > 0
@@ -535,6 +607,7 @@
       sd.additionalInfo?.awards && sd.additionalInfo.awards.length > 0
         ? [...sd.additionalInfo.awards]
         : [''];
+    trl = project.trl ?? sd.additionalInfo?.trl ?? null;
     additionalRemarks = sd.additionalInfo?.remarks ?? '';
   }
 
@@ -551,6 +624,7 @@
           projectStatus,
           coverPhotoUrl,
           declarationAccepted,
+          declarationVersion,
         });
       case 2:
         return JSON.stringify({
@@ -590,17 +664,23 @@
         });
       case 5:
         return JSON.stringify({
-          prototypeMedia,
-          prototypeDescription,
+          testingAssemblyMedia,
+          testingAssemblyDescription,
         });
       case 6:
+        return JSON.stringify({
+          prototypeShowcaseMedia,
+          prototypeShowcaseDescription,
+        });
+      case 7:
         return JSON.stringify({
           publications,
           patents,
           awards,
+          trl,
           additionalRemarks,
         });
-      case 7:
+      case 8:
         return '';
     }
   }
@@ -613,14 +693,15 @@
       4: getStepSnapshot(4),
       5: getStepSnapshot(5),
       6: getStepSnapshot(6),
-      7: '',
+      7: getStepSnapshot(7),
+      8: '',
     };
     snapshotsInitialized = true;
   }
 
   const currentStepHasUnsavedChanges = $derived(
     snapshotsInitialized &&
-      activeStep !== 7 &&
+      activeStep !== 8 &&
       getStepSnapshot(activeStep) !== savedStepSnapshots[activeStep],
   );
 
@@ -639,12 +720,20 @@
         mode === 'edit' && projectId ? projectsApi.getById(projectId) : Promise.resolve(null),
       ]);
       options = opts;
+
+      let activeDecl = opts?.currentDeclaration ?? null;
+      if (!activeDecl) {
+        activeDecl = await projectsApi.getCurrentDeclaration().catch(() => null);
+      }
+      currentDeclaration = activeDecl ?? FALLBACK_DECLARATION;
+      declarationVersion = currentDeclaration.version;
+
       if (existing) {
         if (!existing.canEdit) {
           loadError = 'Only the project creator can edit this project.';
           return;
         }
-        populateFromProject(existing);
+        populateFromProject(existing, currentDeclaration);
       }
       syncSavedSnapshots();
     } catch (err) {
@@ -705,8 +794,10 @@
     input.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/') && !/\.(jpe?g|png|webp)$/i.test(file.name)) {
-      formError = 'Cover photo must be a JPG or PNG image.';
+    const mime = (file.type || '').toLowerCase();
+    const isImage = mime.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(file.name);
+    if (!isImage || mime.startsWith('video/')) {
+      formError = 'Cover photo must be a JPG, PNG, or WebP image.';
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
@@ -716,16 +807,20 @@
 
     formError = '';
     isUploadingCover = true;
+    coverUploadProgress = 0;
     try {
-      const uploaded = (await uploadsApi.uploadFiles([file], 'projects'))[0];
-      if (!uploaded) throw new Error('Upload failed.');
+      const uploaded = await uploadsApi.uploadFileWithProgress(file, 'projects', {
+        expectedKind: 'image',
+        onProgress: (pct) => {
+          coverUploadProgress = pct;
+        },
+      });
       coverPhotoUrl = uploaded.url;
       coverPhotoName = uploaded.originalName || 'Cover Photo';
       coverPhotoMime = uploaded.contentType;
       coverPhotoSize = uploaded.sizeBytes;
       coverPhotoSavedId = undefined;
 
-      // If project already exists in DB, attach cover immediately
       if (savedProjectId) {
         const added = await projectsApi.addMedia(savedProjectId, [
           {
@@ -748,6 +843,7 @@
       formError = formatApiError(err, 'Unable to upload cover photo.');
     } finally {
       isUploadingCover = false;
+      coverUploadProgress = 0;
     }
   }
 
@@ -760,6 +856,70 @@
     coverPhotoMime = '';
     coverPhotoSize = undefined;
     coverPhotoSavedId = undefined;
+  }
+
+  async function shareMediaItemToFeed(
+    item: { kind: 'image' | 'video'; url: string; caption?: string },
+    sectionLabel: string,
+  ): Promise<boolean> {
+    let targetProjectId = savedProjectId;
+    if (!targetProjectId && title.trim()) {
+      const savedDraft = await persistProject({ publish: false, advanceAfterSave: false });
+      targetProjectId = savedDraft?.id ?? null;
+    }
+    const projectLabel = title.trim() || 'my project';
+    const captionLine = item.caption?.trim() ? `${item.caption.trim()} — ` : '';
+    const body = `${captionLine}${sectionLabel} update from "${projectLabel}".`;
+
+    try {
+      await dashboardApi.createPost({
+        postType: 'project_showcase',
+        attachedProjectId: targetProjectId ?? undefined,
+        body,
+        // Keywords and domains stay in the background; never attach visible hashtags to project feed posts
+        tags: [],
+        media: [
+          {
+            kind: item.kind,
+            url: item.url,
+            title: item.caption?.trim() || `${projectLabel} · ${sectionLabel}`,
+            isCover: item.kind === 'image',
+          },
+        ],
+      });
+      pushToast({
+        tone: 'success',
+        title: 'Shared to your feed!',
+        message: `Your ${item.kind === 'image' ? 'picture' : 'video'} from ${sectionLabel} is now live on your Collab47 feed.`,
+      });
+      return true;
+    } catch (err) {
+      pushToast({
+        tone: 'error',
+        title: 'Could not share to feed',
+        message: formatApiError(err, 'Save a draft with a Project Title first, then try sharing again.'),
+      });
+      return false;
+    }
+  }
+
+  async function handleShareCoverToFeed(): Promise<void> {
+    if (!coverPhotoUrl || isSharingCover) return;
+    isSharingCover = true;
+    try {
+      const ok = await shareMediaItemToFeed(
+        { kind: 'image', url: coverPhotoUrl, caption: coverPhotoName || title.trim() },
+        'Cover Photo',
+      );
+      if (ok) coverSharedToFeed = true;
+    } finally {
+      isSharingCover = false;
+    }
+  }
+
+  function handleDeclarationChange(nextAccepted: boolean, version: string): void {
+    declarationAccepted = nextAccepted;
+    declarationVersion = version;
   }
 
   function addTeamMemberRow(): void {
@@ -860,6 +1020,10 @@
 
   // ==================== BUILD PAYLOADS & PERSISTENCE ====================
   function buildSectionData(): ProjectSectionData {
+    const testingBlock = {
+      media: testingAssemblyMedia,
+      description: testingAssemblyDescription.trim(),
+    };
     return {
       solution: solution.trim(),
       sponsors: sponsors
@@ -899,14 +1063,17 @@
         media: manufacturingMedia,
         description: manufacturingDescription.trim(),
       },
-      prototypeTesting: {
-        media: prototypeMedia,
-        description: prototypeDescription.trim(),
+      testingAssembly: testingBlock,
+      prototypeTesting: testingBlock,
+      prototypeShowcasing: {
+        media: prototypeShowcaseMedia,
+        description: prototypeShowcaseDescription.trim(),
       },
       additionalInfo: {
         publications: publications.map((v) => v.trim()).filter(Boolean),
         patents: patents.map((v) => v.trim()).filter(Boolean),
         awards: awards.map((v) => v.trim()).filter(Boolean),
+        trl,
         remarks: additionalRemarks.trim(),
       },
     };
@@ -955,9 +1122,13 @@
       skills: allRequestedSkills,
       workbenchStatus: projectStatus as ProjectWorkbenchStatus,
       status: projectStatus,
-      visibility: 'public',
+      visibility: portfolioVisibility,
+      projectFormat: 'advanced',
       isDraft: targetIsDraft,
       confidentialityWarningAcknowledged: declarationAccepted,
+      declarationAccepted,
+      declarationVersion: declarationAccepted ? declarationVersion || currentDeclaration.version : undefined,
+      trl: trl ?? undefined,
       media: media.length > 0 ? media : undefined,
       sectionData: buildSectionData(),
       markPortfolioGenerated: markPortfolio,
@@ -989,9 +1160,13 @@
       skills: allRequestedSkills,
       workbenchStatus: projectStatus as ProjectWorkbenchStatus,
       status: projectStatus,
-      visibility: 'public',
+      visibility: portfolioVisibility,
+      projectFormat: 'advanced',
       isDraft: targetIsDraft,
       confidentialityWarningAcknowledged: declarationAccepted,
+      declarationAccepted,
+      declarationVersion: declarationAccepted ? declarationVersion || currentDeclaration.version : null,
+      trl: trl ?? null,
       sectionData: buildSectionData(),
       markPortfolioGenerated: markPortfolio,
     };
@@ -1031,7 +1206,7 @@
       const failures = validateAllSteps();
       if (failures.length > 0) {
         const missingSteps = failures.map((f) => `Step ${f.step}`).join(', ');
-        formError = `All steps (Steps 1–6) are mandatory. Please complete: ${missingSteps}.`;
+        formError = `All steps (Steps 1–7) are required before publishing. Please complete: ${missingSteps}.`;
         pushToast({
           tone: 'error',
           title: 'Incomplete mandatory steps',
@@ -1041,7 +1216,6 @@
         return null;
       }
     } else if (!title.trim()) {
-      // Saving a draft requires at least a Project Title in Step 1; users can still freely browse steps using tabs or Next/Previous.
       if (opts.advanceAfterSave) {
         const currentIdx = STEPS.findIndex((s) => s.step === activeStep);
         const nextStep = STEPS[currentIdx + 1];
@@ -1052,11 +1226,11 @@
         pushToast({
           tone: 'info',
           title: 'Moved to next step',
-          message: 'Enter a Project Title in Step 1 whenever you are ready to save a draft. All steps are validated on Step 7.',
+          message: 'Enter a Project Title in Step 1 whenever you are ready to save a draft. All steps are validated on Step 8.',
         });
         return null;
       }
-      formError = 'Enter a Project Title in Step 1 to save a draft, or navigate freely across Steps 1–7.';
+      formError = 'Enter a Project Title in Step 1 to save a draft, or navigate freely across Steps 1–8.';
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return null;
     }
@@ -1070,7 +1244,6 @@
           buildCreatePayload(targetIsDraft, Boolean(opts.markPortfolio)),
         );
       } else {
-        // Attach cover photo if uploaded after creation and not yet saved to project_media
         if (coverPhotoUrl && !coverPhotoSavedId) {
           const added = await projectsApi
             .addMedia(savedProjectId, [
@@ -1098,6 +1271,9 @@
       savedProjectId = saved.id;
       savedShortId = saved.shortId;
       isDraft = saved.isDraft;
+      if (saved.declarationVersion) {
+        previouslyAcceptedDeclarationVersion = saved.declarationVersion;
+      }
       if (saved.portfolioGeneratedAt) {
         portfolioGeneratedAt = saved.portfolioGeneratedAt;
       } else if (opts.markPortfolio) {
@@ -1243,568 +1419,586 @@
   }}
 />
 
-<div class="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-5 sm:px-6 lg:px-8">
-  <!-- Top Bar -->
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <a
-        href={dashboardHref}
-        class="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E5F5] bg-white px-3 py-2 text-xs font-bold text-[#1E1B4B] no-underline shadow-2xs transition hover:border-[#6D4AFF] hover:text-[#6D4AFF] hover:no-underline"
-      >
-        <Icon name="arrow-left" size={14} />
-        <span>{$t.forms.backToDashboard}</span>
-      </a>
-      <div>
-        <h1 class="text-lg font-extrabold tracking-tight text-[#1E1B4B] sm:text-xl">
-          {mode === 'create' ? $t.forms.createNewProject : $t.forms.editProject}
-        </h1>
-        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          <span>Step {activeStepMeta.index} of {STEPS.length} · {activeStepMeta.title}</span>
-          {#if savedShortId}
-            <span class="font-mono text-[11px] font-bold text-[#5B3DF5]">{savedShortId}</span>
-          {/if}
-          {#if lastSavedAt}
-            <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-              <Icon name="check-circle" size={11} />
-              <span>Saved · {lastSavedAt}</span>
-            </span>
-          {/if}
+{#if !isBootstrapping && !loadError && showGuidelineScreen}
+  <ProjectDevelopmentGuideline
+    {dashboardHref}
+    isEditMode={mode === 'edit'}
+    onContinue={() => {
+      guidelineOverride = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }}
+  />
+{:else}
+  <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-5 sm:px-6 lg:px-8">
+    <!-- Top Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <a
+          href={dashboardHref}
+          class="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E5F5] bg-white px-3 py-2 text-xs font-bold text-[#1E1B4B] no-underline shadow-2xs transition hover:border-[#6D4AFF] hover:text-[#6D4AFF] hover:no-underline"
+        >
+          <Icon name="arrow-left" size={14} />
+          <span>{$t.forms.backToDashboard}</span>
+        </a>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight text-[#1E1B4B] sm:text-xl">
+            {mode === 'create' ? $t.forms.createNewProject : $t.forms.editProject}
+          </h1>
+          <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <span>Step {activeStepMeta.index} of {STEPS.length} · {activeStepMeta.title}</span>
+            {#if savedShortId}
+              <span class="font-mono text-[11px] font-bold text-[#5B3DF5]">{savedShortId}</span>
+            {/if}
+            {#if lastSavedAt}
+              <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                <Icon name="check-circle" size={11} />
+                <span>Saved · {lastSavedAt}</span>
+              </span>
+            {/if}
+          </div>
         </div>
       </div>
-    </div>
 
-    {#if savedProjectId && savedShortId}
-      <a
-        href={`/portfolio/${savedShortId}`}
-        class="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-2 text-xs font-bold text-[#5B3DF5] no-underline transition hover:bg-[#EDE9FE] hover:no-underline"
-      >
-        <Icon name="external-link" size={14} />
-        <span>View Portfolio</span>
-      </a>
-    {/if}
-  </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onclick={() => {
+            guidelineOverride = true;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E2E5F5] bg-white px-3 py-2 text-xs font-bold text-[#1E1B4B] shadow-2xs transition hover:border-[#6D4AFF] hover:text-[#6D4AFF]"
+        >
+          <Icon name="compass" size={14} class="text-[#5B3DF5]" />
+          <span>Guidelines</span>
+        </button>
 
-  {#if isBootstrapping}
-    <div class="flex min-h-[45vh] flex-col items-center justify-center gap-3 rounded-2xl border border-[#E8EAF6] bg-white p-10">
-      <Spinner size="lg" />
-      <p class="text-sm font-semibold text-slate-600">Loading project creation stepper...</p>
-    </div>
-  {:else if loadError}
-    <div class="flex flex-col items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-800">
-      <div class="flex items-center gap-2 font-bold">
-        <Icon name="alert-circle" size={18} />
-        <span>Unable to open project</span>
-      </div>
-      <p class="text-xs">{loadError}</p>
-    </div>
-  {:else}
-    <!-- 7-Step Stepper Navigation Bar (Dashboard Violet Palette) -->
-    <nav
-      aria-label="Project creation steps 1 to 7"
-      class="flex flex-col gap-3 rounded-2xl border border-[#E8EAF6] bg-white p-4 shadow-2xs"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="font-extrabold text-[#1E1B4B]">
-            Step {activeStepMeta.index} of {STEPS.length} — {activeStepMeta.title}
-          </span>
-          {#if currentStepHasUnsavedChanges}
-            <span
-              class="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800"
-            >
-              <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-              <span>Unsaved changes</span>
-            </span>
-          {/if}
-        </div>
-        <span class="font-extrabold text-[#6D4AFF]">{progressPercent}%</span>
-      </div>
-
-      <div class="h-2 w-full overflow-hidden rounded-full bg-[#ECEAF9]">
-        <div
-          class="h-full rounded-full bg-gradient-to-r from-[#6366F1] via-[#7C3AED] to-[#A855F7] transition-all duration-300"
-          style="width: {progressPercent}%;"
-        ></div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-7">
-        {#each STEPS as st (st.step)}
-          {@const isActive = activeStep === st.step}
-          {@const isCompleted = isStepComplete(st.step)}
-          {@const hasStepError =
-            hasAttemptedFinalSubmit && st.step !== 7 && !isCompleted}
-          <button
-            type="button"
-            onclick={() => selectStep(st.step)}
-            class="flex cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[11px] font-bold transition {isActive
-              ? 'border-[#6D4AFF] bg-gradient-to-r from-[#6366F1] via-[#6D4AFF] to-[#7C3AED] text-white shadow-xs'
-              : hasStepError
-                ? 'border-rose-300 bg-rose-50 text-rose-700 hover:border-rose-400'
-                : isCompleted
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:border-emerald-300'
-                  : 'border-[#E8EAF6] bg-[#FAF9FF] text-[#1E1B4B] hover:border-[#C4B5FD] hover:bg-[#F5F3FF]'}"
+        {#if savedProjectId && savedShortId}
+          <a
+            href={`/portfolio/${savedShortId}`}
+            class="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-2 text-xs font-bold text-[#5B3DF5] no-underline transition hover:bg-[#EDE9FE] hover:no-underline"
           >
-            <Icon
-              name={hasStepError ? 'alert-circle' : isCompleted ? 'check-circle' : st.icon}
-              size={14}
-              class="shrink-0"
-            />
-            <span class="min-w-0 leading-tight">
-              <span class="block text-[10px] font-extrabold opacity-80">Step {st.index}</span>
-              <span class="block truncate">{st.navTitle}</span>
-            </span>
-          </button>
-        {/each}
-      </div>
-    </nav>
-
-    {#if formError}
-      <div
-        role="alert"
-        class="flex flex-col gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3.5 text-xs font-semibold text-rose-800"
-      >
-        <div class="flex items-start gap-2.5">
-          <Icon name="alert-circle" size={16} class="mt-0.5 shrink-0 text-rose-600" />
-          <span class="font-bold">{formError}</span>
-        </div>
-        {#if hasAttemptedFinalSubmit && allStepValidationFailures.length > 0}
-          <ul class="flex flex-col gap-2 pl-6">
-            {#each allStepValidationFailures as fail (fail.step)}
-              <li class="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-rose-200/80 bg-white/80 px-3 py-2">
-                <div class="flex flex-col gap-0.5">
-                  <strong class="text-rose-900">Step {fail.step}: {fail.title}</strong>
-                  {#each fail.messages as msg (msg)}
-                    <span class="font-medium text-rose-700">• {msg}</span>
-                  {/each}
-                </div>
-                <button
-                  type="button"
-                  onclick={() => selectStep(fail.step)}
-                  class="shrink-0 cursor-pointer rounded-full bg-rose-600 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-rose-700"
-                >
-                  Go to Step {fail.step}
-                </button>
-              </li>
-            {/each}
-          </ul>
+            <Icon name="external-link" size={14} />
+            <span>View Portfolio</span>
+          </a>
         {/if}
       </div>
-    {/if}
+    </div>
 
-    <!-- Main Mockup-Matched Section Card (Dashboard Violet/Indigo/Lavender Palette) -->
-    <section
-      class="relative overflow-hidden rounded-3xl border border-[#DDD6FE] bg-white shadow-[0_12px_36px_rgba(91,61,245,0.08)]"
-    >
-      <!-- Top Brand & Team Collaboration Illustration Header -->
-      <div class="bg-gradient-to-b from-[#FAF9FF] via-[#F5F3FF]/75 to-white px-4 pt-4 pb-2 sm:px-7">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-3">
-            <Wordmark size="sm" />
-            <span class="hidden h-6 w-px bg-[#C4B5FD] sm:inline-block"></span>
-            <span class="text-xs font-extrabold tracking-tight text-[#1E1B4B] sm:text-sm">
-              Collaborate. Create. Deliver.
+    {#if isBootstrapping}
+      <div class="flex min-h-[45vh] flex-col items-center justify-center gap-3 rounded-2xl border border-[#E8EAF6] bg-white p-10">
+        <Spinner size="lg" />
+        <p class="text-sm font-semibold text-slate-600">Loading project submission workflow...</p>
+      </div>
+    {:else if loadError}
+      <div class="flex flex-col items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-800">
+        <div class="flex items-center gap-2 font-bold">
+          <Icon name="alert-circle" size={18} />
+          <span>Unable to open project</span>
+        </div>
+        <p class="text-xs">{loadError}</p>
+      </div>
+    {:else}
+      <!-- 8-Step Stepper Navigation Bar -->
+      <nav
+        aria-label="Project creation steps 1 to 8"
+        class="flex flex-col gap-3 rounded-2xl border border-[#E8EAF6] bg-white p-4 shadow-2xs"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-extrabold text-[#1E1B4B]">
+              Step {activeStepMeta.index} of {STEPS.length} — {activeStepMeta.title}
             </span>
+            {#if currentStepHasUnsavedChanges}
+              <span
+                class="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800"
+              >
+                <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+                <span>Unsaved changes</span>
+              </span>
+            {/if}
           </div>
-          <ProjectStepperIllustration />
+          <span class="font-extrabold text-[#6D4AFF]">{progressPercent}%</span>
         </div>
 
-        <!-- Angled Violet Ribbon Banner (replaces blue ribbon in pc1–pc7) -->
-        <div class="relative mt-2 flex items-center">
+        <div class="h-2 w-full overflow-hidden rounded-full bg-[#ECEAF9]">
           <div
-            class="relative inline-flex max-w-full items-center rounded-r-none rounded-tl-xl rounded-bl-sm bg-gradient-to-r from-[#312E81] via-[#5B3DF5] to-[#6D4AFF] py-2 pr-8 pl-4 text-white shadow-sm sm:pr-10 sm:pl-5"
-            style="clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);"
-          >
-            <h2 class="text-base font-extrabold tracking-tight sm:text-xl">
-              {activeStepMeta.ribbonTitle}
-            </h2>
-          </div>
-          <div
-            class="-ml-2.5 h-10 w-5 shrink-0 bg-[#A78BFA]/85 sm:h-11"
-            style="clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);"
-            aria-hidden="true"
+            class="h-full rounded-full bg-gradient-to-r from-[#6366F1] via-[#7C3AED] to-[#A855F7] transition-all duration-300"
+            style="width: {progressPercent}%;"
           ></div>
         </div>
 
-        <!-- Subtitle Strip -->
-        <p
-          class="mt-2 rounded-xl bg-[#EDE9FE]/55 px-4 py-2 text-xs font-semibold text-[#1E1B4B] sm:text-sm"
-        >
-          {activeStepMeta.subtitle}
-        </p>
-      </div>
+        <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-8">
+          {#each STEPS as st (st.step)}
+            {@const isActive = activeStep === st.step}
+            {@const isCompleted = isStepComplete(st.step)}
+            {@const hasStepError =
+              hasAttemptedFinalSubmit && st.step !== 8 && !isCompleted}
+            <button
+              type="button"
+              onclick={() => selectStep(st.step)}
+              class="flex cursor-pointer items-center gap-1.5 rounded-xl border px-2 py-2 text-left text-[11px] font-bold transition {isActive
+                ? 'border-[#6D4AFF] bg-gradient-to-r from-[#6366F1] via-[#6D4AFF] to-[#7C3AED] text-white shadow-xs'
+                : hasStepError
+                  ? 'border-rose-300 bg-rose-50 text-rose-700 hover:border-rose-400'
+                  : isCompleted
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:border-emerald-300'
+                    : 'border-[#E8EAF6] bg-[#FAF9FF] text-[#1E1B4B] hover:border-[#C4B5FD] hover:bg-[#F5F3FF]'}"
+            >
+              <Icon
+                name={hasStepError ? 'alert-circle' : isCompleted ? 'check-circle' : st.icon}
+                size={13}
+                class="shrink-0"
+              />
+              <span class="min-w-0 leading-tight">
+                <span class="block text-[9px] font-extrabold opacity-80">Step {st.index}</span>
+                <span class="block truncate">{st.navTitle}</span>
+              </span>
+            </button>
+          {/each}
+        </div>
+      </nav>
 
-      <!-- Inner Bordered Form Surface -->
-      <div class="px-4 pt-2 pb-6 sm:px-7">
-        <!-- ================================================================ -->
-        <!-- STEP 1: PROJECT IDENTITY (pc1.jpeg)                               -->
-        <!-- ================================================================ -->
-        {#if activeStep === 1}
-          <div class="flex flex-col divide-y divide-[#EDE9FE] rounded-2xl border border-[#C4B5FD] bg-white">
-            <!-- 1. Project Title -->
-            <div class="grid grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-12 lg:items-center">
-              <div class="flex items-start gap-3 lg:col-span-5">
-                <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-sm font-extrabold text-white shadow-2xs">
-                  1
-                </span>
-                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="clipboard-list" size={22} />
-                </span>
-                <div class="min-w-0 flex-1 border-l-2 border-[#1E1B4B]/20 pl-3">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Project Title</h3>
+      {#if formError}
+        <div
+          role="alert"
+          class="flex flex-col gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3.5 text-xs font-semibold text-rose-800"
+        >
+          <div class="flex items-start gap-2.5">
+            <Icon name="alert-circle" size={16} class="mt-0.5 shrink-0 text-rose-600" />
+            <span class="font-bold">{formError}</span>
+          </div>
+          {#if hasAttemptedFinalSubmit && allStepValidationFailures.length > 0}
+            <ul class="flex flex-col gap-2 pl-6">
+              {#each allStepValidationFailures as fail (fail.step)}
+                <li class="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-rose-200/80 bg-white/80 px-3 py-2">
+                  <div class="flex flex-col gap-0.5">
+                    <strong class="text-rose-900">Step {fail.step}: {fail.title}</strong>
+                    {#each fail.messages as msg (msg)}
+                      <span class="font-medium text-rose-700">• {msg}</span>
+                    {/each}
+                  </div>
+                  <button
+                    type="button"
+                    onclick={() => selectStep(fail.step)}
+                    class="shrink-0 cursor-pointer rounded-full bg-rose-600 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-rose-700"
+                  >
+                    Go to Step {fail.step}
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+      {/if}
+
+      <!-- Main Section Card -->
+      <section
+        class="relative overflow-hidden rounded-3xl border border-[#DDD6FE] bg-white shadow-[0_12px_36px_rgba(91,61,245,0.08)]"
+      >
+        <!-- Top Brand & Illustration Header -->
+        <div class="bg-gradient-to-b from-[#FAF9FF] via-[#F5F3FF]/75 to-white px-4 pt-4 pb-2 sm:px-7">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <Wordmark size="sm" />
+              <span class="hidden h-6 w-px bg-[#C4B5FD] sm:inline-block"></span>
+              <span class="text-xs font-extrabold tracking-tight text-[#1E1B4B] sm:text-sm">
+                Collaborate. Create. Deliver.
+              </span>
+            </div>
+            <ProjectStepperIllustration />
+          </div>
+
+          <!-- Angled Violet Ribbon Banner -->
+          <div class="relative mt-2 flex items-center">
+            <div
+              class="relative inline-flex max-w-full items-center rounded-r-none rounded-tl-xl rounded-bl-sm bg-gradient-to-r from-[#312E81] via-[#5B3DF5] to-[#6D4AFF] py-2 pr-8 pl-4 text-white shadow-sm sm:pr-10 sm:pl-5"
+              style="clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);"
+            >
+              <h2 class="text-base font-extrabold tracking-tight sm:text-xl">
+                {activeStepMeta.ribbonTitle}
+              </h2>
+            </div>
+            <div
+              class="-ml-2.5 h-10 w-5 shrink-0 bg-[#A78BFA]/85 sm:h-11"
+              style="clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);"
+              aria-hidden="true"
+            ></div>
+          </div>
+
+          <!-- Subtitle Strip -->
+          <p
+            class="mt-2 rounded-xl bg-[#EDE9FE]/55 px-4 py-2 text-xs font-semibold text-[#1E1B4B] sm:text-sm"
+          >
+            {activeStepMeta.subtitle}
+          </p>
+        </div>
+
+        <!-- Inner Bordered Form Surface -->
+        <div class="px-4 pt-2 pb-6 sm:px-7">
+          <!-- ================================================================ -->
+          <!-- STEP 1: PROJECT IDENTITY (Vertical Stacked Layout)               -->
+          <!-- ================================================================ -->
+          {#if activeStep === 1}
+            <div class="flex flex-col divide-y divide-[#EDE9FE] rounded-2xl border border-[#C4B5FD] bg-white">
+              <!-- 1. Project Title -->
+              <div class="flex flex-col gap-2.5 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white shadow-2xs">
+                      1
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="file-text" size={15} />
+                    </span>
+                    <label for="p-title" class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">
+                      Project Title
+                    </label>
                     <span class="rounded-full border border-rose-400 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">
                       Mandatory
                     </span>
                   </div>
-                  <p class="mt-0.5 text-xs text-slate-600">
+                  <p class="text-xs text-slate-600">
                     Provide a clear and concise title for your project.
                   </p>
                 </div>
-              </div>
-              <div class="lg:col-span-7">
-                <div class="relative">
+                <div class="relative w-full">
                   <input
+                    id="p-title"
                     type="text"
                     maxlength={100}
                     bind:value={title}
                     placeholder="Enter project title"
-                    class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-2.5 pb-7 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none"
+                    class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2.5 pr-16 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none"
                   />
-                  <span class="pointer-events-none absolute right-2 bottom-1.5 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[10px] font-bold text-[#4C1D95]">
-                    {title.length} / 100 characters · Max 100 characters
+                  <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[11px] font-bold text-[#4C1D95]">
+                    {title.length}/100
                   </span>
                 </div>
               </div>
-            </div>
 
-            <!-- 2. Problem -->
-            <div class="grid grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-12 lg:items-center">
-              <div class="flex items-start gap-3 lg:col-span-5">
-                <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-sm font-extrabold text-white shadow-2xs">
-                  2
-                </span>
-                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="target" size={22} />
-                </span>
-                <div class="min-w-0 flex-1 border-l-2 border-[#1E1B4B]/20 pl-3">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Problem</h3>
+              <!-- 2. Problem -->
+              <div class="flex flex-col gap-2.5 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white shadow-2xs">
+                      2
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="target" size={15} />
+                    </span>
+                    <label for="p-problem" class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">
+                      Problem
+                    </label>
                     <span class="rounded-full border border-rose-400 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">
                       Mandatory
                     </span>
                   </div>
-                  <p class="mt-0.5 text-xs text-slate-600">
+                  <p class="text-xs text-slate-600">
                     Which problem does the project address?
                   </p>
                 </div>
-              </div>
-              <div class="lg:col-span-7">
-                <div class="relative">
+                <div class="relative w-full">
                   <textarea
-                    rows={2}
+                    id="p-problem"
+                    rows={3}
                     maxlength={200}
                     bind:value={problemStatement}
                     placeholder="Describe the problem (key challenge or need)"
                     class="w-full resize-none rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-2.5 pb-7 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none"
                   ></textarea>
-                  <span class="pointer-events-none absolute right-2 bottom-2 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[10px] font-bold text-[#4C1D95]">
-                    {problemStatement.length} / 200 characters · Max 200 characters
+                  <span class="pointer-events-none absolute right-2.5 bottom-2 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[11px] font-bold text-[#4C1D95]">
+                    {problemStatement.length}/200
                   </span>
                 </div>
               </div>
-            </div>
 
-            <!-- 3. Solution -->
-            <div class="flex flex-col gap-2.5 p-4 sm:p-5">
-              <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-center">
-                <div class="flex items-start gap-3 lg:col-span-5">
-                  <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-sm font-extrabold text-white shadow-2xs">
-                    3
-                  </span>
-                  <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                    <Icon name="lightbulb" size={22} />
-                  </span>
-                  <div class="min-w-0 flex-1 border-l-2 border-[#1E1B4B]/20 pl-3">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Solution</h3>
-                      <span class="rounded-full border border-[#A78BFA] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
-                        Optional
-                      </span>
-                    </div>
-                    <p class="mt-0.5 text-xs text-slate-600">
-                      What is the proposed solution?
-                    </p>
-                  </div>
-                </div>
-                <div class="lg:col-span-7">
-                  <div class="relative">
-                    <textarea
-                      rows={2}
-                      maxlength={200}
-                      bind:value={solution}
-                      placeholder="Describe the solution"
-                      class="w-full resize-none rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-2.5 pb-7 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none"
-                    ></textarea>
-                    <span class="pointer-events-none absolute right-2 bottom-2 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[10px] font-bold text-[#4C1D95]">
-                      {solution.length} / 200 characters · Max 200 characters
+              <!-- 3. Solution -->
+              <div class="flex flex-col gap-2.5 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white shadow-2xs">
+                      3
                     </span>
-                  </div>
-                </div>
-              </div>
-              <div class="flex items-center gap-2 rounded-xl border border-amber-200 bg-[#FEF3C7]/85 px-3.5 py-2 text-xs font-semibold text-[#1E1B4B]">
-                <Icon name="info" size={15} class="shrink-0 text-amber-700" />
-                <span>Recommended for completeness. Please provide the solution before the final portfolio is created.</span>
-              </div>
-            </div>
-
-            <!-- 4. Keywords -->
-            <div class="grid grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-12 lg:items-start">
-              <div class="flex items-start gap-3 lg:col-span-5">
-                <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-sm font-extrabold text-white shadow-2xs">
-                  4
-                </span>
-                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="tag" size={22} />
-                </span>
-                <div class="min-w-0 flex-1 border-l-2 border-[#1E1B4B]/20 pl-3">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Keywords</h3>
-                    <span class="rounded-full border border-[#A78BFA] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
-                      Optional (Recommended)
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="lightbulb" size={15} />
                     </span>
-                  </div>
-                  <p class="mt-0.5 text-xs text-slate-600">
-                    Add up to 5 keywords to help AI-based matchmaking identify and showcase your project to relevant people, collaborators, industry professionals and potential employers.
-                  </p>
-                </div>
-              </div>
-              <div class="flex flex-col gap-2 lg:col-span-7">
-                <div class="flex gap-2">
-                  <input
-                    type="text"
-                    bind:value={keywordDraft}
-                    disabled={keywords.length >= 5}
-                    placeholder="Enter keywords (max 5) — press Enter"
-                    onkeydown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addKeyword();
-                      }
-                    }}
-                    class="flex-1 rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none disabled:bg-slate-50"
-                  />
-                  <button
-                    type="button"
-                    disabled={keywords.length >= 5 || !keywordDraft.trim()}
-                    onclick={addKeyword}
-                    class="cursor-pointer rounded-xl bg-[#5B3DF5] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#4F46E5] disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    Add
-                  </button>
-                </div>
-                <div class="flex flex-wrap items-center gap-1.5">
-                  {#each keywords as kw (kw)}
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EDE9FE] px-3 py-1 text-xs font-bold text-[#3B0764]">
-                      <span>{kw}</span>
-                      <button
-                        type="button"
-                        onclick={() => removeKeyword(kw)}
-                        aria-label={`Remove ${kw}`}
-                        class="cursor-pointer rounded-full p-0.5 text-[#5B3DF5] transition hover:bg-[#DDD6FE]"
-                      >
-                        <Icon name="x" size={12} />
-                      </button>
-                    </span>
-                  {/each}
-                  {#if keywords.length === 0}
-                    <span class="text-[11px] font-medium text-slate-400">
-                      e.g., Heat Exchanger, CAD, Solar Dryer, Drone Chassis (up to 5)
-                    </span>
-                  {/if}
-                </div>
-              </div>
-            </div>
-
-            <!-- 5. Domain -->
-            <div class="grid grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-12 lg:items-start">
-              <div class="flex items-start gap-3 lg:col-span-5">
-                <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-sm font-extrabold text-white shadow-2xs">
-                  5
-                </span>
-                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="layers" size={22} />
-                </span>
-                <div class="min-w-0 flex-1 border-l-2 border-[#1E1B4B]/20 pl-3">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Domain</h3>
-                    <span class="rounded-full border border-rose-400 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">
-                      Mandatory
-                    </span>
-                  </div>
-                  <p class="mt-0.5 text-xs text-slate-600">
-                    Select one or more domains from the list (e.g., Mechanical, Thermal &amp; Fluid, Materials, Mechatronics &amp; Robotics, etc.).
-                  </p>
-                </div>
-              </div>
-              <div class="relative flex flex-col gap-2 lg:col-span-7">
-                <button
-                  type="button"
-                  onclick={() => (domainDropdownOpen = !domainDropdownOpen)}
-                  class="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2.5 text-left text-sm font-semibold text-[#1E1B4B] transition hover:border-[#6D4AFF]"
-                >
-                  <span class={selectedDomains.length === 0 ? 'text-slate-400' : 'text-[#1E1B4B]'}>
-                    {selectedDomains.length === 0
-                      ? 'Select domain(s)'
-                      : `${selectedDomains.length} domain${selectedDomains.length > 1 ? 's' : ''} selected`}
-                  </span>
-                  <Icon
-                    name="chevron-right"
-                    size={16}
-                    class="text-[#5B3DF5] transition-transform {domainDropdownOpen ? 'rotate-90' : ''}"
-                  />
-                </button>
-
-                {#if domainDropdownOpen}
-                  <div class="z-20 max-h-56 overflow-y-auto rounded-xl border border-[#C4B5FD] bg-white p-2 shadow-lg">
-                    <div class="grid grid-cols-1 gap-1 sm:grid-cols-2">
-                      {#each availableDomains as domain (domain)}
-                        {@const checked = selectedDomains.includes(domain)}
-                        <label
-                          class="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition {checked
-                            ? 'bg-[#EDE9FE] text-[#4C1D95]'
-                            : 'text-[#1E1B4B] hover:bg-[#FAF9FF]'}"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onchange={() => toggleDomain(domain)}
-                            class="h-3.5 w-3.5 accent-[#6D4AFF]"
-                          />
-                          <span class="truncate">{domain}</span>
-                        </label>
-                      {/each}
-                    </div>
-                  </div>
-                {/if}
-
-                {#if selectedDomains.length > 0}
-                  <div class="flex flex-wrap gap-1.5">
-                    {#each selectedDomains as d (d)}
-                      <span class="inline-flex items-center gap-1 rounded-full bg-[#EDE9FE] px-2.5 py-1 text-xs font-bold text-[#4C1D95]">
-                        <span>{d}</span>
-                        <button
-                          type="button"
-                          onclick={() => toggleDomain(d)}
-                          aria-label={`Remove ${d}`}
-                          class="cursor-pointer text-[#5B3DF5] hover:text-rose-600"
-                        >
-                          <Icon name="x" size={12} />
-                        </button>
-                      </span>
-                    {/each}
-                  </div>
-                {/if}
-              </div>
-            </div>
-
-            <!-- 6. Project Sponsor -->
-            <div class="grid grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-12 lg:items-start">
-              <div class="flex items-start gap-3 lg:col-span-5">
-                <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-sm font-extrabold text-white shadow-2xs">
-                  6
-                </span>
-                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="handshake" size={22} />
-                </span>
-                <div class="min-w-0 flex-1 border-l-2 border-[#1E1B4B]/20 pl-3">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Project Sponsor</h3>
+                    <label for="p-solution" class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">
+                      Solution
+                    </label>
                     <span class="rounded-full border border-[#A78BFA] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
                       Optional
                     </span>
                   </div>
-                  <p class="mt-0.5 text-xs text-slate-600">
-                    Mention the name(s) of project sponsor(s) and the type of support.
+                  <p class="text-xs text-slate-600">
+                    What is the proposed solution?
                   </p>
                 </div>
-              </div>
-              <div class="flex flex-col gap-2.5 lg:col-span-7">
-                {#each sponsors as sponsor (sponsor.id)}
-                  <div class="flex flex-wrap items-center gap-2.5">
-                    <input
-                      type="text"
-                      bind:value={sponsor.name}
-                      placeholder="Enter sponsor name"
-                      class="min-w-[180px] flex-1 rounded-xl border border-[#C4B5FD] bg-white px-3 py-2 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
-                    />
-                    <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-[#1E1B4B]">
-                      <input
-                        type="radio"
-                        name={`sponsor-type-${sponsor.id}`}
-                        value="cash"
-                        checked={sponsor.supportType === 'cash'}
-                        onchange={() => (sponsor.supportType = 'cash')}
-                        class="h-4 w-4 accent-[#6D4AFF]"
-                      />
-                      <span>Cash</span>
-                    </label>
-                    <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-[#1E1B4B]">
-                      <input
-                        type="radio"
-                        name={`sponsor-type-${sponsor.id}`}
-                        value="in_kind"
-                        checked={sponsor.supportType === 'in_kind'}
-                        onchange={() => (sponsor.supportType = 'in_kind')}
-                        class="h-4 w-4 accent-[#6D4AFF]"
-                      />
-                      <span>In-kind</span>
-                    </label>
-                    <button
-                      type="button"
-                      onclick={() => removeSponsorRow(sponsor.id)}
-                      aria-label="Remove sponsor"
-                      class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#5B3DF5] transition hover:bg-rose-50 hover:text-rose-600"
-                    >
-                      <Icon name="trash" size={16} />
-                    </button>
-                  </div>
-                {/each}
-                <div>
-                  <button
-                    type="button"
-                    onclick={addSponsorRow}
-                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] px-4 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:brightness-105"
-                  >
-                    <Icon name="plus" size={14} />
-                    <span>Add Sponsor</span>
-                  </button>
+                <div class="relative w-full">
+                  <textarea
+                    id="p-solution"
+                    rows={3}
+                    maxlength={200}
+                    bind:value={solution}
+                    placeholder="Describe the solution"
+                    class="w-full resize-none rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-2.5 pb-7 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none"
+                  ></textarea>
+                  <span class="pointer-events-none absolute right-2.5 bottom-2 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[11px] font-bold text-[#4C1D95]">
+                    {solution.length}/200
+                  </span>
+                </div>
+                <div class="flex items-center gap-2 rounded-xl border border-amber-200 bg-[#FEF3C7]/85 px-3.5 py-2 text-xs font-semibold text-[#1E1B4B]">
+                  <Icon name="info" size={15} class="shrink-0 text-amber-700" />
+                  <span>Recommended for completeness. Please provide the solution before the final portfolio is created.</span>
                 </div>
               </div>
-            </div>
 
-            <!-- 7. Project Status -->
-            <div class="grid grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-12 lg:items-center">
-              <div class="flex items-start gap-3 lg:col-span-5">
-                <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-sm font-extrabold text-white shadow-2xs">
-                  7
-                </span>
-                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="bar-chart-up" size={22} />
-                </span>
-                <div class="min-w-0 flex-1 border-l-2 border-[#1E1B4B]/20 pl-3">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Project Status</h3>
+              <!-- 4. Keywords -->
+              <div class="flex flex-col gap-2.5 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white shadow-2xs">
+                      4
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="tag" size={15} />
+                    </span>
+                    <label for="p-keywords" class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">
+                      Keywords
+                    </label>
+                    <span class="rounded-full border border-[#A78BFA] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
+                      Optional / Recommended
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-600">
+                    Add up to 5 keywords for background search and discovery. Keywords stay in the background (no hashtags appear on feeds), and published projects are visible to all investors by default.
+                  </p>
+                </div>
+                <div class="flex w-full flex-col gap-2">
+                  <div class="flex gap-2">
+                    <input
+                      id="p-keywords"
+                      type="text"
+                      bind:value={keywordDraft}
+                      disabled={keywords.length >= 5}
+                      placeholder="Enter keywords (up to 5) — press Enter"
+                      onkeydown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addKeyword();
+                        }
+                      }}
+                      class="flex-1 rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none disabled:bg-slate-50"
+                    />
+                    <button
+                      type="button"
+                      disabled={keywords.length >= 5 || !keywordDraft.trim()}
+                      onclick={addKeyword}
+                      class="cursor-pointer rounded-xl bg-[#5B3DF5] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#4F46E5] disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      Add
+                    </button>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      {#each keywords as kw (kw)}
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EDE9FE] px-3 py-1 text-xs font-bold text-[#3B0764]">
+                          <span>{kw}</span>
+                          <button
+                            type="button"
+                            onclick={() => removeKeyword(kw)}
+                            aria-label={`Remove ${kw}`}
+                            class="cursor-pointer rounded-full p-0.5 text-[#5B3DF5] transition hover:bg-[#DDD6FE]"
+                          >
+                            <Icon name="x" size={12} />
+                          </button>
+                        </span>
+                      {/each}
+                      {#if keywords.length === 0}
+                        <span class="text-[11px] font-medium text-slate-400">
+                          e.g., Heat Exchanger, CAD, Solar Dryer, Drone Chassis
+                        </span>
+                      {/if}
+                    </div>
+                    <span class="rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[11px] font-bold text-[#4C1D95]">
+                      {keywords.length}/5
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 5. Domain -->
+              <div class="flex flex-col gap-2.5 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white shadow-2xs">
+                      5
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="layers" size={15} />
+                    </span>
+                    <span class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Domain</span>
                     <span class="rounded-full border border-rose-400 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">
                       Mandatory
                     </span>
                   </div>
-                  <p class="mt-0.5 text-xs text-slate-600">
+                  <p class="text-xs text-slate-600">
+                    Select one or more domains from the list (e.g., Mechanical, Thermal &amp; Fluid, Materials, Mechatronics &amp; Robotics, etc.).
+                  </p>
+                </div>
+                <div class="relative flex w-full flex-col gap-2">
+                  <button
+                    type="button"
+                    onclick={() => (domainDropdownOpen = !domainDropdownOpen)}
+                    class="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2.5 text-left text-sm font-semibold text-[#1E1B4B] transition hover:border-[#6D4AFF]"
+                  >
+                    <span class={selectedDomains.length === 0 ? 'text-slate-400' : 'text-[#1E1B4B]'}>
+                      {selectedDomains.length === 0
+                        ? 'Select domain(s)'
+                        : `${selectedDomains.length} domain${selectedDomains.length > 1 ? 's' : ''} selected`}
+                    </span>
+                    <Icon
+                      name="chevron-right"
+                      size={16}
+                      class="text-[#5B3DF5] transition-transform {domainDropdownOpen ? 'rotate-90' : ''}"
+                    />
+                  </button>
+
+                  {#if domainDropdownOpen}
+                    <div class="z-20 max-h-56 overflow-y-auto rounded-xl border border-[#C4B5FD] bg-white p-2 shadow-lg">
+                      <div class="grid grid-cols-1 gap-1 sm:grid-cols-2">
+                        {#each availableDomains as domain (domain)}
+                          {@const checked = selectedDomains.includes(domain)}
+                          <label
+                            class="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition {checked
+                              ? 'bg-[#EDE9FE] text-[#4C1D95]'
+                              : 'text-[#1E1B4B] hover:bg-[#FAF9FF]'}"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onchange={() => toggleDomain(domain)}
+                              class="h-3.5 w-3.5 accent-[#6D4AFF]"
+                            />
+                            <span class="truncate">{domain}</span>
+                          </label>
+                        {/each}
+                      </div>
+                    </div>
+                  {/if}
+
+                  {#if selectedDomains.length > 0}
+                    <div class="flex flex-wrap gap-1.5">
+                      {#each selectedDomains as d (d)}
+                        <span class="inline-flex items-center gap-1 rounded-full bg-[#EDE9FE] px-2.5 py-1 text-xs font-bold text-[#4C1D95]">
+                          <span>{d}</span>
+                          <button
+                            type="button"
+                            onclick={() => toggleDomain(d)}
+                            aria-label={`Remove ${d}`}
+                            class="cursor-pointer text-[#5B3DF5] hover:text-rose-600"
+                          >
+                            <Icon name="x" size={12} />
+                          </button>
+                        </span>
+                      {/each}
+                    </div>
+                  {/if}
+                </div>
+              </div>
+
+              <!-- 6. Project Sponsor -->
+              <div class="flex flex-col gap-2.5 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white shadow-2xs">
+                      6
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="handshake" size={15} />
+                    </span>
+                    <span class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Project Sponsor</span>
+                    <span class="rounded-full border border-[#A78BFA] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
+                      Optional
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-600">
+                    Mention the name(s) of project sponsor(s) and the type of support.
+                  </p>
+                </div>
+                <div class="flex w-full flex-col gap-2.5">
+                  {#each sponsors as sponsor (sponsor.id)}
+                    <div class="flex flex-wrap items-center gap-2.5">
+                      <input
+                        type="text"
+                        bind:value={sponsor.name}
+                        placeholder="Enter sponsor name"
+                        class="min-w-[200px] flex-1 rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none"
+                      />
+                      <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-[#1E1B4B]">
+                        <input
+                          type="radio"
+                          name={`sponsor-type-${sponsor.id}`}
+                          value="cash"
+                          checked={sponsor.supportType === 'cash'}
+                          onchange={() => (sponsor.supportType = 'cash')}
+                          class="h-4 w-4 accent-[#6D4AFF]"
+                        />
+                        <span>Cash</span>
+                      </label>
+                      <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-[#1E1B4B]">
+                        <input
+                          type="radio"
+                          name={`sponsor-type-${sponsor.id}`}
+                          value="in_kind"
+                          checked={sponsor.supportType === 'in_kind'}
+                          onchange={() => (sponsor.supportType = 'in_kind')}
+                          class="h-4 w-4 accent-[#6D4AFF]"
+                        />
+                        <span>In-kind</span>
+                      </label>
+                      <button
+                        type="button"
+                        onclick={() => removeSponsorRow(sponsor.id)}
+                        aria-label="Remove sponsor"
+                        class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#5B3DF5] transition hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <Icon name="trash" size={16} />
+                      </button>
+                    </div>
+                  {/each}
+                  <div>
+                    <button
+                      type="button"
+                      onclick={addSponsorRow}
+                      class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] px-4 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:brightness-105"
+                    >
+                      <Icon name="plus" size={14} />
+                      <span>Add Sponsor</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 7. Project Status -->
+              <div class="flex flex-col gap-2.5 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white shadow-2xs">
+                      7
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="compass" size={15} />
+                    </span>
+                    <span class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Project Status</span>
+                    <span class="rounded-full border border-rose-400 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">
+                      Mandatory
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-600">
                     Select the current stage of the project (only one).
                   </p>
                 </div>
-              </div>
-              <div class="lg:col-span-7">
-                <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C4B5FD] bg-[#FAF9FF]/60 px-4 py-2.5">
+                <div class="flex w-full flex-wrap items-center gap-4 rounded-xl border border-[#C4B5FD] bg-[#FAF9FF]/60 px-4 py-3 sm:gap-8">
                   {#each [
                     { value: 'idea', label: 'Idea Stage' },
                     { value: 'ongoing', label: 'Ongoing' },
@@ -1824,219 +2018,625 @@
                   {/each}
                 </div>
               </div>
-            </div>
 
-            <!-- 8. Cover Photo -->
-            <div class="grid grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-12 lg:items-center">
-              <div class="flex items-start gap-3 lg:col-span-5">
-                <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-sm font-extrabold text-white shadow-2xs">
-                  8
-                </span>
-                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="image" size={22} />
-                </span>
-                <div class="min-w-0 flex-1 border-l-2 border-[#1E1B4B]/20 pl-3">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Cover Photo</h3>
+              <!-- 8. Cover Photo (Vertical Stacked + Optional / Recommended to right of caption + Max 5 MB) -->
+              <div class="flex flex-col gap-2.5 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white shadow-2xs">
+                      8
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="image" size={15} />
+                    </span>
+                    <span class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Cover Photo</span>
                     <span class="rounded-full border border-[#A78BFA] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
-                      Optional (Recommended)
+                      Optional / Recommended
                     </span>
                   </div>
-                  <p class="mt-0.5 text-xs text-slate-600">
-                    Upload a cover photo for your project. Recommended to upload a representative image of your project (e.g., prototype, setup, concept, team, or application).
+                  <p class="text-xs text-slate-600">
+                    Upload a representative cover photo of your project (e.g., prototype, setup, concept, team, or application). Supported formats: JPG, PNG, WebP (Max 5 MB).
                   </p>
                 </div>
-              </div>
-              <div class="lg:col-span-7">
-                <input
-                  bind:this={coverInputEl}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  class="hidden"
-                  onchange={handleCoverUpload}
-                />
-                {#if coverPhotoUrl}
-                  <div class="flex items-center gap-3 rounded-xl border border-[#C4B5FD] bg-[#FAF9FF] p-2.5">
-                    <img
-                      src={coverPhotoUrl}
-                      alt="Project cover preview"
-                      class="h-20 w-32 rounded-lg object-cover shadow-2xs"
-                    />
-                    <div class="min-w-0 flex-1">
-                      <p class="truncate text-xs font-extrabold text-[#1E1B4B]">
-                        {coverPhotoName || 'Project Cover Photo'}
-                      </p>
-                      <p class="text-[11px] text-slate-500">Cover photo attached</p>
-                      <div class="mt-2 flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onclick={() => coverInputEl?.click()}
-                          class="cursor-pointer rounded-lg border border-[#C4B5FD] bg-white px-2.5 py-1 text-[11px] font-bold text-[#5B3DF5] hover:bg-[#F5F3FF]"
-                        >
-                          Change
-                        </button>
-                        <button
-                          type="button"
-                          onclick={removeCoverPhoto}
-                          class="cursor-pointer rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100"
-                        >
-                          Remove
-                        </button>
+                <div class="w-full">
+                  <input
+                    bind:this={coverInputEl}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                    class="hidden"
+                    onchange={handleCoverUpload}
+                  />
+                  {#if coverPhotoUrl}
+                    <div class="flex flex-col gap-3 rounded-xl border border-[#C4B5FD] bg-[#FAF9FF] p-3 sm:flex-row sm:items-center">
+                      <img
+                        src={coverPhotoUrl}
+                        alt="Project cover preview"
+                        class="h-28 w-full rounded-lg object-cover shadow-2xs sm:h-24 sm:w-40"
+                      />
+                      <div class="min-w-0 flex-1">
+                        <p class="truncate text-xs font-extrabold text-[#1E1B4B]">
+                          {coverPhotoName || 'Project Cover Photo'}
+                        </p>
+                        <p class="mt-0.5 text-[11px] font-semibold text-emerald-700">
+                          Cover photo uploaded
+                        </p>
+                        <div class="mt-2.5 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onclick={() => coverInputEl?.click()}
+                            class="cursor-pointer rounded-lg border border-[#C4B5FD] bg-white px-3 py-1 text-[11px] font-bold text-[#5B3DF5] hover:bg-[#F5F3FF]"
+                          >
+                            Replace Photo
+                          </button>
+                          <button
+                            type="button"
+                            onclick={removeCoverPhoto}
+                            class="cursor-pointer rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100"
+                          >
+                            Remove
+                          </button>
+                          {#if coverSharedToFeed}
+                            <span class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                              <Icon name="check-circle" size={12} />
+                              <span>Shared to My Feed</span>
+                            </span>
+                          {:else}
+                            <button
+                              type="button"
+                              disabled={isSharingCover}
+                              onclick={() => void handleShareCoverToFeed()}
+                              class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#C4B5FD] bg-[#F5F3FF] px-3 py-1 text-[11px] font-bold text-[#5B3DF5] hover:bg-[#EDE9FE] disabled:opacity-60"
+                            >
+                              <Icon name="send" size={11} />
+                              <span>{isSharingCover ? 'Sharing...' : 'Share to my feed'}</span>
+                            </button>
+                          {/if}
+                        </div>
                       </div>
                     </div>
+                  {:else}
+                    <button
+                      type="button"
+                      disabled={isUploadingCover}
+                      onclick={() => coverInputEl?.click()}
+                      class="flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#A78BFA] bg-[#F5F3FF]/65 px-4 py-6 text-center transition hover:border-[#6D4AFF] hover:bg-[#EDE9FE]/70 disabled:cursor-wait"
+                    >
+                      {#if isUploadingCover}
+                        <Spinner size="sm" />
+                        <span class="text-xs font-bold text-[#5B3DF5]">
+                          Uploading cover photo... {coverUploadProgress}%
+                        </span>
+                        <div class="mt-1 h-1.5 w-48 overflow-hidden rounded-full bg-[#DDD6FE]">
+                          <div
+                            class="h-full rounded-full bg-[#5B3DF5] transition-all"
+                            style="width: {coverUploadProgress}%;"
+                          ></div>
+                        </div>
+                      {:else}
+                        <Icon name="cloud-upload" size={24} class="text-[#1E1B4B]" />
+                        <span class="text-sm font-extrabold text-[#1E1B4B]">Upload Cover Photo</span>
+                        <span class="text-[11px] font-semibold text-slate-600">
+                          JPG, PNG, WebP · Max 5 MB
+                        </span>
+                      {/if}
+                    </button>
+                  {/if}
+                </div>
+              </div>
+
+              <!-- 9. Declaration (Scroll-to-Agree Component) -->
+              <div class="flex flex-col gap-3 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white shadow-2xs">
+                      9
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="shield-check" size={15} />
+                    </span>
+                    <span class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Declaration</span>
+                    <span class="rounded-full border border-rose-400 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">
+                      Mandatory
+                    </span>
                   </div>
-                {:else}
+                  <p class="text-xs text-slate-600">
+                    Read the complete declaration below and scroll to the bottom to enable agreement.
+                  </p>
+                </div>
+
+                <ProjectDeclarationBox
+                  declaration={currentDeclaration}
+                  accepted={declarationAccepted}
+                  previouslyAcceptedVersion={previouslyAcceptedDeclarationVersion}
+                  error={declarationError}
+                  onAcceptedChange={handleDeclarationChange}
+                />
+
+                <div class="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-[#FEF3C7]/90 px-4 py-2.5 text-xs font-bold text-[#1E1B4B]">
+                  <Icon name="info" size={16} class="shrink-0 text-[#1E1B4B]" />
+                  <span>
+                    You can navigate freely across all steps (Steps 1–8). All steps (Steps 1–7) and the declaration will be validated together on Step 8 before generating your project portfolio.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+          <!-- ================================================================ -->
+          <!-- STEP 2: PROJECT TEAM (Vertical Stacked Layout)                   -->
+          <!-- ================================================================ -->
+          {:else if activeStep === 2}
+            <div class="flex flex-col divide-y divide-[#EDE9FE] rounded-2xl border border-[#C4B5FD] bg-white">
+              <!-- 1. Project Team -->
+              <div class="flex flex-col gap-3 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
+                      1
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="users" size={15} />
+                    </span>
+                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Project Team</h3>
+                    <span class="rounded-full border border-[#A78BFA] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
+                      Optional
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-600">Add team members working on this project.</p>
+                </div>
+
+                <!-- Team Table -->
+                <div class="overflow-hidden rounded-xl border border-[#DDD6FE]">
+                  <div class="grid grid-cols-12 gap-2 bg-[#EDE9FE] px-4 py-2.5 text-xs font-extrabold text-[#1E1B4B]">
+                    <div class="col-span-5 sm:col-span-4">Name</div>
+                    <div class="col-span-6 sm:col-span-5">Affiliation</div>
+                    <div class="hidden sm:col-span-2 sm:block">Email (Optional)</div>
+                    <div class="col-span-1"></div>
+                  </div>
+
+                  <!-- Lead User Row -->
+                  <div class="grid grid-cols-12 items-center gap-2 border-b border-[#EDE9FE] bg-[#FAF9FF] px-4 py-3 text-xs font-semibold text-[#1E1B4B]">
+                    <div class="col-span-5 flex items-center gap-2 sm:col-span-4">
+                      <Icon name="user" size={16} class="shrink-0 text-[#5B3DF5]" />
+                      <span class="truncate font-bold">
+                        {activeUser?.name ?? 'Your Name'}
+                        <em class="font-normal text-slate-500"> (from profile)</em>
+                      </span>
+                    </div>
+                    <div class="col-span-6 truncate text-slate-700 sm:col-span-5">
+                      {userProfileAffiliation}
+                      <em class="text-slate-400"> (from profile)</em>
+                    </div>
+                    <div class="hidden truncate text-[11px] text-slate-500 sm:col-span-2 sm:block">
+                      Project Lead
+                    </div>
+                    <div class="col-span-1"></div>
+                  </div>
+
+                  <datalist id="collab47-affiliations-list">
+                    {#each availableAffiliations as aff (aff)}
+                      <option value={aff}></option>
+                    {/each}
+                  </datalist>
+
+                  <div class="divide-y divide-[#F1F2FA] bg-white">
+                    {#each teamMembers as member (member.id)}
+                      <div class="grid grid-cols-12 items-center gap-2 px-4 py-2.5">
+                        <div class="col-span-12 flex items-center gap-2 sm:col-span-4">
+                          <Icon name="user" size={16} class="shrink-0 text-slate-500" />
+                          <input
+                            type="text"
+                            bind:value={member.name}
+                            placeholder="Team Member Name"
+                            class="w-full rounded-lg border border-[#C4B5FD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
+                          />
+                        </div>
+                        <div class="col-span-10 sm:col-span-5">
+                          <input
+                            type="text"
+                            list="collab47-affiliations-list"
+                            bind:value={member.affiliation}
+                            placeholder="Select / Enter Affiliation"
+                            class="w-full rounded-lg border border-[#C4B5FD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
+                          />
+                        </div>
+                        <div class="col-span-10 sm:col-span-2">
+                          <input
+                            type="email"
+                            bind:value={member.email}
+                            placeholder="Email to notify"
+                            class="w-full rounded-lg border border-[#E2E5F5] bg-[#FAF9FF] px-2.5 py-1.5 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:bg-white focus:outline-none"
+                          />
+                        </div>
+                        <div class="col-span-2 flex justify-end sm:col-span-1">
+                          <button
+                            type="button"
+                            onclick={() => removeTeamMemberRow(member.id)}
+                            aria-label="Remove team member"
+                            class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#5B3DF5] hover:bg-rose-50 hover:text-rose-600"
+                          >
+                            <Icon name="trash" size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    {/each}
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    disabled={isUploadingCover}
-                    onclick={() => coverInputEl?.click()}
-                    class="flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#A78BFA] bg-[#F5F3FF]/65 px-4 py-5 text-center transition hover:border-[#6D4AFF] hover:bg-[#EDE9FE]/70 disabled:cursor-wait"
+                    onclick={addTeamMemberRow}
+                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:brightness-105"
                   >
-                    {#if isUploadingCover}
-                      <Spinner size="sm" />
-                      <span class="text-xs font-bold text-[#5B3DF5]">Uploading cover photo...</span>
-                    {:else}
-                      <Icon name="cloud-upload" size={24} class="text-[#1E1B4B]" />
-                      <span class="text-sm font-extrabold text-[#1E1B4B]">Upload Cover Photo</span>
-                      <span class="text-[11px] font-semibold text-slate-600">JPG / PNG &nbsp;|&nbsp; Max 5 MB</span>
-                    {/if}
+                    <Icon name="plus" size={15} />
+                    <span>Add Team Member</span>
                   </button>
+                  <div class="flex flex-1 items-center gap-2 rounded-xl border border-amber-200 bg-[#FEF3C7]/90 px-3.5 py-2 text-xs font-semibold text-[#1E1B4B]">
+                    <Icon name="info" size={16} class="shrink-0 text-amber-700" />
+                    <span>A notification will be sent to the added person to accept your request for team inclusion.</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. Collaborator Search -->
+              <div class="flex flex-col gap-3 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
+                      2
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="user-plus" size={15} />
+                    </span>
+                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Collaborator Search</h3>
+                    <span class="rounded-full border border-rose-400 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">
+                      Mandatory
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-600">Are you looking for collaborators for this project?</p>
+                </div>
+
+                <!-- Yes / No Pill Toggle -->
+                <div>
+                  <div class="inline-flex items-center rounded-full border border-[#C4B5FD] bg-white p-1">
+                    <button
+                      type="button"
+                      onclick={() => (lookingForCollaborator = true)}
+                      class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition {lookingForCollaborator
+                        ? 'bg-[#EDE9FE] text-[#4C1D95]'
+                        : 'text-slate-600 hover:text-[#1E1B4B]'}"
+                    >
+                      <span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 {lookingForCollaborator ? 'border-[#5B3DF5]' : 'border-slate-400'}">
+                        {#if lookingForCollaborator}
+                          <span class="h-1.5 w-1.5 rounded-full bg-[#5B3DF5]"></span>
+                        {/if}
+                      </span>
+                      <span>Yes</span>
+                    </button>
+                    <button
+                      type="button"
+                      onclick={() => (lookingForCollaborator = false)}
+                      class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition {!lookingForCollaborator
+                        ? 'bg-[#EDE9FE] text-[#4C1D95]'
+                        : 'text-slate-600 hover:text-[#1E1B4B]'}"
+                    >
+                      <span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 {!lookingForCollaborator ? 'border-[#5B3DF5]' : 'border-slate-400'}">
+                        {#if !lookingForCollaborator}
+                          <span class="h-1.5 w-1.5 rounded-full bg-[#5B3DF5]"></span>
+                        {/if}
+                      </span>
+                      <span>No</span>
+                    </button>
+                  </div>
+                </div>
+
+                {#if lookingForCollaborator}
+                  <div class="flex flex-col gap-3">
+                    {#each collaboratorRequirements as req, idx (req.id)}
+                      <div class="flex flex-col gap-4 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF]/65 p-4">
+                        <div class="flex items-center justify-between">
+                          <span class="text-xs font-extrabold text-[#4C1D95]">
+                            Collaborator Requirement #{idx + 1}
+                          </span>
+                          {#if collaboratorRequirements.length > 1}
+                            <button
+                              type="button"
+                              onclick={() => removeCollaboratorRequirement(req.id)}
+                              class="cursor-pointer text-[11px] font-bold text-rose-600 hover:underline"
+                            >
+                              Remove Role #{idx + 1}
+                            </button>
+                          {/if}
+                        </div>
+
+                        <!-- Collaborator Domain(s) -->
+                        <div class="relative flex flex-col gap-1.5">
+                          <span class="text-xs font-extrabold text-[#1E1B4B]">Collaborator Domain(s)</span>
+                          <button
+                            type="button"
+                            onclick={() =>
+                              (openCollabDomainId = openCollabDomainId === req.id ? null : req.id)}
+                            class="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2.5 text-left text-xs font-semibold text-[#1E1B4B]"
+                          >
+                            <span class={req.domains.length === 0 ? 'text-slate-400' : ''}>
+                              {req.domains.length === 0
+                                ? 'Select domain(s)'
+                                : `${req.domains.length} domain${req.domains.length > 1 ? 's' : ''} selected`}
+                            </span>
+                            <Icon name="chevron-right" size={14} class="text-[#5B3DF5]" />
+                          </button>
+                          {#if openCollabDomainId === req.id}
+                            <div class="max-h-48 overflow-y-auto rounded-xl border border-[#C4B5FD] bg-white p-2 shadow-md">
+                              {#each availableDomains as dom (dom)}
+                                <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-[#1E1B4B] hover:bg-[#FAF9FF]">
+                                  <input
+                                    type="checkbox"
+                                    checked={req.domains.includes(dom)}
+                                    onchange={() => toggleCollabDomain(req.id, dom)}
+                                    class="accent-[#6D4AFF]"
+                                  />
+                                  <span>{dom}</span>
+                                </label>
+                              {/each}
+                            </div>
+                          {/if}
+                          {#if req.domains.length > 0}
+                            <div class="flex flex-wrap gap-1">
+                              {#each req.domains as d (d)}
+                                <span class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5] ring-1 ring-[#DDD6FE]">
+                                  {d}
+                                  <button type="button" onclick={() => toggleCollabDomain(req.id, d)} class="cursor-pointer">
+                                    <Icon name="x" size={11} />
+                                  </button>
+                                </span>
+                              {/each}
+                            </div>
+                          {/if}
+                        </div>
+
+                        <!-- Skill(s) -->
+                        <div class="relative flex flex-col gap-1.5">
+                          <span class="text-xs font-extrabold text-[#1E1B4B]">Skill(s)</span>
+                          <button
+                            type="button"
+                            onclick={() =>
+                              (openCollabSkillId = openCollabSkillId === req.id ? null : req.id)}
+                            class="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2.5 text-left text-xs font-semibold text-[#1E1B4B]"
+                          >
+                            <span class={req.skills.length === 0 ? 'text-slate-400' : ''}>
+                              {req.skills.length === 0
+                                ? 'Select skill(s)'
+                                : `${req.skills.length} skill${req.skills.length > 1 ? 's' : ''} selected`}
+                            </span>
+                            <Icon name="chevron-right" size={14} class="text-[#5B3DF5]" />
+                          </button>
+                          {#if openCollabSkillId === req.id}
+                            <div class="max-h-48 overflow-y-auto rounded-xl border border-[#C4B5FD] bg-white p-2 shadow-md">
+                              {#each availableSkills as sk (sk)}
+                                <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-[#1E1B4B] hover:bg-[#FAF9FF]">
+                                  <input
+                                    type="checkbox"
+                                    checked={req.skills.includes(sk)}
+                                    onchange={() => toggleCollabSkill(req.id, sk)}
+                                    class="accent-[#6D4AFF]"
+                                  />
+                                  <span>{sk}</span>
+                                </label>
+                              {/each}
+                            </div>
+                          {/if}
+                          {#if req.skills.length > 0}
+                            <div class="flex flex-wrap gap-1">
+                              {#each req.skills as s (s)}
+                                <span class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5] ring-1 ring-[#DDD6FE]">
+                                  {s}
+                                  <button type="button" onclick={() => toggleCollabSkill(req.id, s)} class="cursor-pointer">
+                                    <Icon name="x" size={11} />
+                                  </button>
+                                </span>
+                              {/each}
+                            </div>
+                          {/if}
+                        </div>
+                      </div>
+                    {/each}
+
+                    <div>
+                      <button
+                        type="button"
+                        onclick={addCollaboratorRequirement}
+                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:brightness-105"
+                      >
+                        <Icon name="plus" size={15} />
+                        <span>Add More Collaborators</span>
+                      </button>
+                    </div>
+
+                    <div class="flex items-start gap-2.5 rounded-xl border border-[#DDD6FE] bg-[#EDE9FE]/70 px-4 py-3 text-xs text-[#1E1B4B]">
+                      <Icon name="sparkles" size={18} class="mt-0.5 shrink-0 text-[#5B3DF5]" />
+                      <p class="leading-relaxed">
+                        <strong>AI Matchmaking:</strong> Your collaborator requirement will be shared with relevant users. Those who accept will be automatically added to your project team.
+                      </p>
+                    </div>
+                  </div>
                 {/if}
               </div>
             </div>
 
-            <!-- 9. Declaration -->
-            <div class="flex flex-col gap-3 p-4 sm:p-5">
-              <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-center">
-                <div class="flex items-start gap-3 lg:col-span-9">
-                  <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-sm font-extrabold text-white shadow-2xs">
-                    9
-                  </span>
-                  <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                    <Icon name="shield-check" size={22} />
-                  </span>
-                  <div class="min-w-0 flex-1 border-l-2 border-[#1E1B4B]/20 pl-3">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Declaration</h3>
-                      <span class="rounded-full border border-rose-400 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">
-                        Mandatory
-                      </span>
-                    </div>
-                    <p class="mt-1 text-xs leading-relaxed text-slate-700">
-                      I/We hereby declare that the information provided in this project and in all subsequent parts of the project display and portfolio is true, original, and to the best of our knowledge. The work represents our authentic effort, with no plagiarism or any form of academic or professional malpractice. The project is based on real work, results, or developments carried out by the team. AI tools, if used, have only supported specific tasks (e.g., drafting, design, or data analysis) and do not replace the team's original work or fabricate project outcomes.
-                    </p>
-                  </div>
-                </div>
-                <div class="flex items-center border-t border-[#EDE9FE] pt-3 lg:col-span-3 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4">
-                  <label class="flex cursor-pointer items-center gap-2.5 text-xs font-extrabold text-[#1E1B4B]">
-                    <input
-                      type="checkbox"
-                      bind:checked={declarationAccepted}
-                      class="h-5 w-5 shrink-0 rounded accent-[#6D4AFF]"
-                    />
-                    <span>I/We agree to the declaration.</span>
-                  </label>
-                </div>
-              </div>
-
-              <div class="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-[#FEF3C7]/90 px-4 py-2.5 text-xs font-bold text-[#1E1B4B]">
-                <Icon name="info" size={16} class="shrink-0 text-[#1E1B4B]" />
-                <span>
-                  You can navigate freely across all steps (Steps 1–7). All mandatory steps (Steps 1–6) and the declaration will be validated together on Step 7 before generating your project portfolio.
-                </span>
-              </div>
-            </div>
-          </div>
-
-        <!-- ================================================================ -->
-        <!-- STEP 2: PROJECT TEAM (pc2.jpeg)                                   -->
-        <!-- ================================================================ -->
-        {:else if activeStep === 2}
-          <div class="flex flex-col divide-y divide-[#EDE9FE] rounded-2xl border border-[#C4B5FD] bg-white">
-            <!-- 1. Project Team -->
-            <div class="flex flex-col gap-4 p-4 sm:p-6">
-              <div class="flex items-start gap-3">
-                <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-sm font-extrabold text-white">
-                  1
-                </span>
-                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="users" size={22} />
-                </span>
-                <div class="border-l-2 border-[#1E1B4B]/20 pl-3">
-                  <h3 class="text-base font-extrabold text-[#1E1B4B]">Project Team</h3>
-                  <p class="text-xs text-slate-600">Add team members working on this project.</p>
-                </div>
-              </div>
-
-              <!-- Team Table -->
-              <div class="overflow-hidden rounded-xl border border-[#DDD6FE]">
-                <div class="grid grid-cols-12 gap-2 bg-[#EDE9FE] px-4 py-2.5 text-xs font-extrabold text-[#1E1B4B]">
-                  <div class="col-span-5 sm:col-span-4">Name</div>
-                  <div class="col-span-6 sm:col-span-5">Affiliation</div>
-                  <div class="hidden sm:col-span-2 sm:block">Email (Optional)</div>
-                  <div class="col-span-1"></div>
-                </div>
-
-                <!-- Lead User Row (from profile) -->
-                <div class="grid grid-cols-12 items-center gap-2 border-b border-[#EDE9FE] bg-[#FAF9FF] px-4 py-3 text-xs font-semibold text-[#1E1B4B]">
-                  <div class="col-span-5 flex items-center gap-2 sm:col-span-4">
-                    <Icon name="user" size={16} class="shrink-0 text-[#5B3DF5]" />
-                    <span class="truncate font-bold">
-                      {activeUser?.name ?? 'Your Name'}
-                      <em class="font-normal text-slate-500"> (from profile)</em>
+          <!-- ================================================================ -->
+          <!-- STEP 3: PROJECT DETAIL (Fixed Vertical Media Slots)              -->
+          <!-- ================================================================ -->
+          {:else if activeStep === 3}
+            <div class="flex flex-col gap-5">
+              <!-- 1. Project Need (1 Image + 1 Video) -->
+              <div class="flex flex-col gap-4 rounded-2xl border border-[#C4B5FD] bg-white p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
+                      1
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="target" size={15} />
+                    </span>
+                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Project Need</h3>
+                    <span class="rounded-full border border-rose-400 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">
+                      Mandatory
                     </span>
                   </div>
-                  <div class="col-span-6 truncate text-slate-700 sm:col-span-5">
-                    {userProfileAffiliation}
-                    <em class="text-slate-400"> (from profile)</em>
-                  </div>
-                  <div class="hidden truncate text-[11px] text-slate-500 sm:col-span-2 sm:block">
-                    Project Lead
-                  </div>
-                  <div class="col-span-1"></div>
+                  <p class="text-xs text-slate-600">
+                    Write the need or justification of the project and upload supporting media (1 picture, 1 video).
+                  </p>
                 </div>
 
-                <!-- Dynamic Team Member Rows -->
-                <datalist id="collab47-affiliations-list">
-                  {#each availableAffiliations as aff (aff)}
-                    <option value={aff}></option>
-                  {/each}
-                </datalist>
+                <FixedSectionMediaSlots
+                  sectionLabel="Project Need"
+                  imageSlots={1}
+                  videoSlots={1}
+                  items={projectNeedMedia}
+                  onChange={(next) => (projectNeedMedia = next)}
+                  onShareToFeed={shareMediaItemToFeed}
+                />
 
-                <div class="divide-y divide-[#F1F2FA] bg-white">
-                  {#each teamMembers as member (member.id)}
-                    <div class="grid grid-cols-12 items-center gap-2 px-4 py-2.5">
-                      <div class="col-span-12 flex items-center gap-2 sm:col-span-4">
-                        <Icon name="user" size={16} class="shrink-0 text-slate-500" />
-                        <input
-                          type="text"
-                          bind:value={member.name}
-                          placeholder="Team Member Name"
-                          class="w-full rounded-lg border border-[#C4B5FD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
-                        />
-                      </div>
-                      <div class="col-span-10 sm:col-span-5">
-                        <input
-                          type="text"
-                          list="collab47-affiliations-list"
-                          bind:value={member.affiliation}
-                          placeholder="Select / Enter Affiliation"
-                          class="w-full rounded-lg border border-[#C4B5FD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
-                        />
-                      </div>
-                      <div class="col-span-10 sm:col-span-2">
-                        <input
-                          type="email"
-                          bind:value={member.email}
-                          placeholder="Email to notify"
-                          class="w-full rounded-lg border border-[#E2E5F5] bg-[#FAF9FF] px-2.5 py-1.5 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:bg-white focus:outline-none"
-                        />
-                      </div>
+                <div class="flex flex-col gap-1.5 border-t border-[#EDE9FE] pt-4">
+                  <label for="c-need-desc" class="text-sm font-extrabold text-[#1E1B4B]">
+                    Brief Description
+                  </label>
+                  <p class="text-xs text-slate-600">
+                    Explain the real-world gap, engineering motivation, or need addressed by this project.
+                  </p>
+                  <div class="relative w-full">
+                    <textarea
+                      id="c-need-desc"
+                      rows={3}
+                      maxlength={500}
+                      bind:value={projectNeedDescription}
+                      placeholder="Enter a brief description of the project need..."
+                      class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-2.5 pb-7 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none"
+                    ></textarea>
+                    <span class="pointer-events-none absolute right-2.5 bottom-2 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[11px] font-bold text-[#4C1D95]">
+                      {projectNeedDescription.length}/500
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. Preliminary Design (1 Image + 1 Video) -->
+              <div class="flex flex-col gap-4 rounded-2xl border border-[#C4B5FD] bg-white p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
+                      2
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="monitor-box" size={15} />
+                    </span>
+                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Preliminary Design</h3>
+                    <span class="rounded-full border border-rose-400 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">
+                      Mandatory
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-600">
+                    Provide the preliminary / conceptual design, initial experimentation, or initial modeling (1 picture, 1 video).
+                  </p>
+                </div>
+
+                <FixedSectionMediaSlots
+                  sectionLabel="Preliminary Design"
+                  imageSlots={1}
+                  videoSlots={1}
+                  items={preliminaryDesignMedia}
+                  onChange={(next) => (preliminaryDesignMedia = next)}
+                  onShareToFeed={shareMediaItemToFeed}
+                />
+
+                <div class="flex flex-col gap-1.5 border-t border-[#EDE9FE] pt-4">
+                  <label for="c-prelim-desc" class="text-sm font-extrabold text-[#1E1B4B]">
+                    Brief Description
+                  </label>
+                  <p class="text-xs text-slate-600">
+                    Summarize the conceptual architecture, sketches, trade-offs, or early simulations.
+                  </p>
+                  <div class="relative w-full">
+                    <textarea
+                      id="c-prelim-desc"
+                      rows={3}
+                      maxlength={500}
+                      bind:value={preliminaryDesignDescription}
+                      placeholder="Enter a brief description of the preliminary design..."
+                      class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-2.5 pb-7 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none"
+                    ></textarea>
+                    <span class="pointer-events-none absolute right-2.5 bottom-2 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[11px] font-bold text-[#4C1D95]">
+                      {preliminaryDesignDescription.length}/500
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Detail Design (Central Project Development Section: 2 Images + 2 Videos) -->
+              <div class="flex flex-col gap-5 rounded-2xl border-2 border-[#6D4AFF] bg-gradient-to-b from-[#FAF9FF] to-white p-4 shadow-[0_8px_24px_rgba(91,61,245,0.10)] sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
+                      3
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="cog" size={15} />
+                    </span>
+                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Detail Design</h3>
+                    <span class="rounded-full border border-rose-400 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">
+                      Mandatory
+                    </span>
+                    <span class="rounded-full bg-[#5B3DF5] px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                      Core Development Section
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-600">
+                    Provide detailed engineering drawings, CAD/EDA models, detailed experiments, standards/codes, and BOM (2 pictures, 2 videos).
+                  </p>
+                </div>
+
+                <FixedSectionMediaSlots
+                  sectionLabel="Detail Design"
+                  imageSlots={2}
+                  videoSlots={2}
+                  items={detailedDesignMedia}
+                  onChange={(next) => (detailedDesignMedia = next)}
+                  onShareToFeed={shareMediaItemToFeed}
+                />
+
+                <!-- Design Standard / Code -->
+                <div class="flex flex-col gap-3 border-t border-[#DDD6FE] pt-4">
+                  <div class="flex flex-col gap-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h4 class="text-sm font-extrabold text-[#1E1B4B]">Design Standard / Code</h4>
+                      <span class="rounded-full border border-[#A78BFA] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
+                        Optional
+                      </span>
+                    </div>
+                    <p class="text-xs text-slate-600">
+                      Write the design standard or code you may have used, if any.
+                    </p>
+                  </div>
+
+                  {#each designStandards as std (std.id)}
+                    <div class="grid grid-cols-12 items-center gap-2">
+                      <input
+                        type="text"
+                        bind:value={std.codeNumber}
+                        placeholder="Standard / Code Number (e.g., IS 800 / ASME BPVC)"
+                        class="col-span-12 rounded-xl border border-[#C4B5FD] bg-white px-3 py-2 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none sm:col-span-5"
+                      />
+                      <input
+                        type="text"
+                        bind:value={std.codeName}
+                        placeholder="Standard / Code Name"
+                        class="col-span-10 rounded-xl border border-[#C4B5FD] bg-white px-3 py-2 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none sm:col-span-6"
+                      />
                       <div class="col-span-2 flex justify-end sm:col-span-1">
                         <button
                           type="button"
-                          onclick={() => removeTeamMemberRow(member.id)}
-                          aria-label="Remove team member"
+                          onclick={() => removeDesignStandardRow(std.id)}
+                          aria-label="Remove standard"
                           class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#5B3DF5] hover:bg-rose-50 hover:text-rose-600"
                         >
                           <Icon name="trash" size={15} />
@@ -2044,1034 +2644,900 @@
                       </div>
                     </div>
                   {/each}
-                </div>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onclick={addTeamMemberRow}
-                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:brightness-105"
-                >
-                  <Icon name="plus" size={15} />
-                  <span>Add Team Member</span>
-                </button>
-                <div class="flex flex-1 items-center gap-2 rounded-xl border border-amber-200 bg-[#FEF3C7]/90 px-3.5 py-2 text-xs font-semibold text-[#1E1B4B]">
-                  <Icon name="info" size={16} class="shrink-0 text-amber-700" />
-                  <span>A notification will be sent to the added person to accept your request for team inclusion.</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 2. Collaborator Search -->
-            <div class="flex flex-col gap-4 p-4 sm:p-6">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-start gap-3">
-                  <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-sm font-extrabold text-white">
-                    2
-                  </span>
-                  <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                    <Icon name="handshake" size={22} />
-                  </span>
-                  <div class="border-l-2 border-[#1E1B4B]/20 pl-3">
-                    <h3 class="text-base font-extrabold text-[#1E1B4B]">Collaborator Search</h3>
-                    <p class="text-xs text-slate-600">Looking for a collaborator?</p>
-                  </div>
-                </div>
-
-                <!-- Yes / No Pill Toggle -->
-                <div class="inline-flex items-center rounded-full border border-[#C4B5FD] bg-white p-1">
-                  <button
-                    type="button"
-                    onclick={() => (lookingForCollaborator = true)}
-                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition {lookingForCollaborator
-                      ? 'bg-[#EDE9FE] text-[#4C1D95]'
-                      : 'text-slate-600 hover:text-[#1E1B4B]'}"
-                  >
-                    <span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 {lookingForCollaborator ? 'border-[#5B3DF5]' : 'border-slate-400'}">
-                      {#if lookingForCollaborator}
-                        <span class="h-1.5 w-1.5 rounded-full bg-[#5B3DF5]"></span>
-                      {/if}
-                    </span>
-                    <span>Yes</span>
-                  </button>
-                  <button
-                    type="button"
-                    onclick={() => (lookingForCollaborator = false)}
-                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition {!lookingForCollaborator
-                      ? 'bg-[#EDE9FE] text-[#4C1D95]'
-                      : 'text-slate-600 hover:text-[#1E1B4B]'}"
-                  >
-                    <span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 {!lookingForCollaborator ? 'border-[#5B3DF5]' : 'border-slate-400'}">
-                      {#if !lookingForCollaborator}
-                        <span class="h-1.5 w-1.5 rounded-full bg-[#5B3DF5]"></span>
-                      {/if}
-                    </span>
-                    <span>No</span>
-                  </button>
-                </div>
-              </div>
-
-              {#if lookingForCollaborator}
-                <div class="flex flex-col gap-3">
-                  {#each collaboratorRequirements as req, idx (req.id)}
-                    <div class="grid grid-cols-1 gap-4 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF]/65 p-4 md:grid-cols-2">
-                      <!-- Collaborator Domain(s) -->
-                      <div class="relative flex flex-col gap-2">
-                        <div class="flex items-center justify-between">
-                          <span class="text-xs font-extrabold text-[#1E1B4B]">Collaborator Domain(s)</span>
-                          {#if collaboratorRequirements.length > 1}
-                            <button
-                              type="button"
-                              onclick={() => removeCollaboratorRequirement(req.id)}
-                              class="cursor-pointer text-[11px] font-bold text-rose-600 hover:underline md:hidden"
-                            >
-                              Remove
-                            </button>
-                          {/if}
-                        </div>
-                        <button
-                          type="button"
-                          onclick={() =>
-                            (openCollabDomainId = openCollabDomainId === req.id ? null : req.id)}
-                          class="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[#C4B5FD] bg-white px-3 py-2 text-left text-xs font-semibold text-[#1E1B4B]"
-                        >
-                          <span class={req.domains.length === 0 ? 'text-slate-400' : ''}>
-                            {req.domains.length === 0
-                              ? 'Select domain(s)'
-                              : `${req.domains.length} domain${req.domains.length > 1 ? 's' : ''} selected`}
-                          </span>
-                          <Icon name="chevron-right" size={14} class="text-[#5B3DF5]" />
-                        </button>
-                        {#if openCollabDomainId === req.id}
-                          <div class="max-h-48 overflow-y-auto rounded-xl border border-[#C4B5FD] bg-white p-2 shadow-md">
-                            {#each availableDomains as dom (dom)}
-                              <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-[#1E1B4B] hover:bg-[#FAF9FF]">
-                                <input
-                                  type="checkbox"
-                                  checked={req.domains.includes(dom)}
-                                  onchange={() => toggleCollabDomain(req.id, dom)}
-                                  class="accent-[#6D4AFF]"
-                                />
-                                <span>{dom}</span>
-                              </label>
-                            {/each}
-                          </div>
-                        {/if}
-                        {#if req.domains.length > 0}
-                          <div class="flex flex-wrap gap-1">
-                            {#each req.domains as d (d)}
-                              <span class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5] ring-1 ring-[#DDD6FE]">
-                                {d}
-                                <button type="button" onclick={() => toggleCollabDomain(req.id, d)} class="cursor-pointer">
-                                  <Icon name="x" size={11} />
-                                </button>
-                              </span>
-                            {/each}
-                          </div>
-                        {/if}
-                      </div>
-
-                      <!-- Skill(s) -->
-                      <div class="relative flex flex-col gap-2">
-                        <div class="flex items-center justify-between">
-                          <span class="text-xs font-extrabold text-[#1E1B4B]">Skill(s)</span>
-                          {#if collaboratorRequirements.length > 1}
-                            <button
-                              type="button"
-                              onclick={() => removeCollaboratorRequirement(req.id)}
-                              class="hidden cursor-pointer text-[11px] font-bold text-rose-600 hover:underline md:inline"
-                            >
-                              Remove Role #{idx + 1}
-                            </button>
-                          {/if}
-                        </div>
-                        <button
-                          type="button"
-                          onclick={() =>
-                            (openCollabSkillId = openCollabSkillId === req.id ? null : req.id)}
-                          class="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[#C4B5FD] bg-white px-3 py-2 text-left text-xs font-semibold text-[#1E1B4B]"
-                        >
-                          <span class={req.skills.length === 0 ? 'text-slate-400' : ''}>
-                            {req.skills.length === 0
-                              ? 'Select skill(s)'
-                              : `${req.skills.length} skill${req.skills.length > 1 ? 's' : ''} selected`}
-                          </span>
-                          <Icon name="chevron-right" size={14} class="text-[#5B3DF5]" />
-                        </button>
-                        {#if openCollabSkillId === req.id}
-                          <div class="max-h-48 overflow-y-auto rounded-xl border border-[#C4B5FD] bg-white p-2 shadow-md">
-                            {#each availableSkills as sk (sk)}
-                              <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-[#1E1B4B] hover:bg-[#FAF9FF]">
-                                <input
-                                  type="checkbox"
-                                  checked={req.skills.includes(sk)}
-                                  onchange={() => toggleCollabSkill(req.id, sk)}
-                                  class="accent-[#6D4AFF]"
-                                />
-                                <span>{sk}</span>
-                              </label>
-                            {/each}
-                          </div>
-                        {/if}
-                        {#if req.skills.length > 0}
-                          <div class="flex flex-wrap gap-1">
-                            {#each req.skills as s (s)}
-                              <span class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5] ring-1 ring-[#DDD6FE]">
-                                {s}
-                                <button type="button" onclick={() => toggleCollabSkill(req.id, s)} class="cursor-pointer">
-                                  <Icon name="x" size={11} />
-                                </button>
-                              </span>
-                            {/each}
-                          </div>
-                        {/if}
-                      </div>
-                    </div>
-                  {/each}
-
                   <div>
                     <button
                       type="button"
-                      onclick={addCollaboratorRequirement}
-                      class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:brightness-105"
+                      onclick={addDesignStandardRow}
+                      class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] px-4 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:brightness-105"
                     >
-                      <Icon name="plus" size={15} />
-                      <span>Add More Collaborators</span>
+                      <Icon name="plus" size={14} />
+                      <span>Add More</span>
                     </button>
                   </div>
+                </div>
 
-                  <!-- AI Matchmaking Banner -->
-                  <div class="flex items-start gap-2.5 rounded-xl border border-[#DDD6FE] bg-[#EDE9FE]/70 px-4 py-3 text-xs text-[#1E1B4B]">
-                    <Icon name="sparkles" size={18} class="mt-0.5 shrink-0 text-[#5B3DF5]" />
-                    <p class="leading-relaxed">
-                      <strong>AI Matchmaking:</strong> Your collaborator requirement will be shared with relevant users. Those who accept will be automatically added to your project team.
+                <!-- Bill of Materials (BOM) -->
+                <div class="flex flex-col gap-3 border-t border-[#DDD6FE] pt-4">
+                  <div class="flex flex-col gap-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h4 class="text-sm font-extrabold text-[#1E1B4B]">Bill of Materials (BOM)</h4>
+                      <span class="rounded-full border border-[#A78BFA] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
+                        Optional
+                      </span>
+                    </div>
+                    <p class="text-xs text-slate-600">
+                      List the materials, equipment, or components used in the project.
                     </p>
                   </div>
-                </div>
-              {/if}
-            </div>
-          </div>
 
-        <!-- ================================================================ -->
-        <!-- STEP 3: PROJECT DETAILS (pc3.jpeg)                                -->
-        <!-- ================================================================ -->
-        {:else if activeStep === 3}
-          <div class="flex flex-col gap-5">
-            <!-- 1. Project Need -->
-            <div class="flex flex-col gap-4 rounded-2xl border border-[#C4B5FD] bg-white p-4 sm:p-5">
-              <div class="flex items-start gap-3">
-                <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-sm font-extrabold text-white">
-                  1
-                </span>
-                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="target" size={22} />
-                </span>
-                <div class="border-l-2 border-[#1E1B4B]/20 pl-3">
-                  <h3 class="text-base font-extrabold text-[#1E1B4B]">Project Need</h3>
-                  <p class="text-xs text-slate-600">Write the need or justification of the project.</p>
-                </div>
-              </div>
-
-              <SectionMediaUploader
-                maxSlots={2}
-                items={projectNeedMedia}
-                guidelineVariant="details"
-                onChange={(next) => (projectNeedMedia = next)}
-              />
-
-              <div class="flex items-start gap-3">
-                <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="file-pen" size={20} />
-                </span>
-                <div class="min-w-0 flex-1">
-                  <label for="c-need-desc" class="mb-1.5 block text-sm font-extrabold text-[#1E1B4B]">
-                    Brief Description
-                  </label>
-                  <div class="relative">
-                    <textarea
-                      id="c-need-desc"
-                      rows={3}
-                      maxlength={500}
-                      bind:value={projectNeedDescription}
-                      placeholder="Enter a brief description of the project need..."
-                      class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-2.5 pb-7 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
-                    ></textarea>
-                    <span class="pointer-events-none absolute right-2 bottom-2 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[10px] font-bold text-[#4C1D95]">
-                      {projectNeedDescription.length} / 500 characters · Max 500 characters
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 2. Preliminary Design -->
-            <div class="flex flex-col gap-4 rounded-2xl border border-[#C4B5FD] bg-white p-4 sm:p-5">
-              <div class="flex items-start gap-3">
-                <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-sm font-extrabold text-white">
-                  2
-                </span>
-                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="monitor-box" size={22} />
-                </span>
-                <div class="border-l-2 border-[#1E1B4B]/20 pl-3">
-                  <h3 class="text-base font-extrabold text-[#1E1B4B]">Preliminary Design</h3>
-                  <p class="text-xs text-slate-600">
-                    Provide the preliminary / conceptual design, or initial experimentation or initial modeling.
-                  </p>
-                </div>
-              </div>
-
-              <SectionMediaUploader
-                maxSlots={2}
-                items={preliminaryDesignMedia}
-                guidelineVariant="details"
-                onChange={(next) => (preliminaryDesignMedia = next)}
-              />
-
-              <div class="flex items-start gap-3">
-                <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="file-pen" size={20} />
-                </span>
-                <div class="min-w-0 flex-1">
-                  <label for="c-prelim-desc" class="mb-1.5 block text-sm font-extrabold text-[#1E1B4B]">
-                    Brief Description
-                  </label>
-                  <div class="relative">
-                    <textarea
-                      id="c-prelim-desc"
-                      rows={3}
-                      maxlength={500}
-                      bind:value={preliminaryDesignDescription}
-                      placeholder="Enter a brief description of the preliminary design..."
-                      class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-2.5 pb-7 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
-                    ></textarea>
-                    <span class="pointer-events-none absolute right-2 bottom-2 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[10px] font-bold text-[#4C1D95]">
-                      {preliminaryDesignDescription.length} / 500 characters · Max 500 characters
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 3. Detailed Design -->
-            <div class="flex flex-col gap-5 rounded-2xl border border-[#C4B5FD] bg-white p-4 sm:p-5">
-              <div class="flex items-start gap-3">
-                <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-sm font-extrabold text-white">
-                  3
-                </span>
-                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="cog" size={22} />
-                </span>
-                <div class="border-l-2 border-[#1E1B4B]/20 pl-3">
-                  <h3 class="text-base font-extrabold text-[#1E1B4B]">Detailed Design</h3>
-                  <p class="text-xs text-slate-600">
-                    Provide the detailed design, detailed experiments or detailed modeling.
-                  </p>
-                </div>
-              </div>
-
-              <SectionMediaUploader
-                maxSlots={4}
-                items={detailedDesignMedia}
-                guidelineVariant="details"
-                onChange={(next) => (detailedDesignMedia = next)}
-              />
-
-              <!-- Design Standard / Code -->
-              <div class="flex flex-col gap-3 border-t border-[#EDE9FE] pt-4">
-                <div class="flex items-start gap-3">
-                  <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                    <Icon name="file-badge" size={20} />
-                  </span>
-                  <div class="border-l-2 border-[#1E1B4B]/20 pl-3">
-                    <h4 class="text-sm font-extrabold text-[#1E1B4B]">Design Standard / Code</h4>
-                    <p class="text-xs text-slate-600">Write the design standard or code you may have used, if any.</p>
-                  </div>
-                </div>
-
-                {#each designStandards as std (std.id)}
-                  <div class="grid grid-cols-12 items-center gap-2">
-                    <input
-                      type="text"
-                      bind:value={std.codeNumber}
-                      placeholder="Standard / Code Number (e.g., IS 800 / ASME BPVC)"
-                      class="col-span-12 rounded-xl border border-[#C4B5FD] bg-white px-3 py-2 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none sm:col-span-5"
-                    />
-                    <input
-                      type="text"
-                      bind:value={std.codeName}
-                      placeholder="Standard / Code Name"
-                      class="col-span-10 rounded-xl border border-[#C4B5FD] bg-white px-3 py-2 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none sm:col-span-6"
-                    />
-                    <div class="col-span-2 flex justify-end sm:col-span-1">
-                      <button
-                        type="button"
-                        onclick={() => removeDesignStandardRow(std.id)}
-                        aria-label="Remove standard"
-                        class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#5B3DF5] hover:bg-rose-50 hover:text-rose-600"
-                      >
-                        <Icon name="trash" size={15} />
-                      </button>
-                    </div>
-                  </div>
-                {/each}
-                <div>
-                  <button
-                    type="button"
-                    onclick={addDesignStandardRow}
-                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] px-4 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:brightness-105"
-                  >
-                    <Icon name="plus" size={14} />
-                    <span>Add More</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Bill of Materials (BOM) -->
-              <div class="flex flex-col gap-3 border-t border-[#EDE9FE] pt-4">
-                <div class="flex items-start gap-3">
-                  <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                    <Icon name="boxes" size={20} />
-                  </span>
-                  <div class="border-l-2 border-[#1E1B4B]/20 pl-3">
-                    <h4 class="text-sm font-extrabold text-[#1E1B4B]">Bill of Materials (BOM)</h4>
-                    <p class="text-xs text-slate-600">List the materials, equipment or components used in the project.</p>
-                  </div>
-                </div>
-
-                <div class="overflow-x-auto rounded-xl border border-[#DDD6FE]">
-                  <div class="min-w-[540px]">
-                    <div class="grid grid-cols-12 gap-2 bg-[#EDE9FE] px-3 py-2 text-xs font-extrabold text-[#1E1B4B]">
-                      <div class="col-span-1 text-center">S. No.</div>
-                      <div class="col-span-4">Item / Component</div>
-                      <div class="col-span-4">Specification / Description</div>
-                      <div class="col-span-2">Quantity</div>
-                      <div class="col-span-1"></div>
-                    </div>
-                    <div class="divide-y divide-[#F1F2FA] bg-white">
-                      {#each bomRows as row, idx (row.id)}
-                        <div class="grid grid-cols-12 items-center gap-2 px-3 py-2">
-                          <div class="col-span-1 text-center text-xs font-extrabold text-[#5B3DF5]">
-                            {idx + 1}
+                  <div class="overflow-x-auto rounded-xl border border-[#DDD6FE]">
+                    <div class="min-w-[540px]">
+                      <div class="grid grid-cols-12 gap-2 bg-[#EDE9FE] px-3 py-2 text-xs font-extrabold text-[#1E1B4B]">
+                        <div class="col-span-1 text-center">S. No.</div>
+                        <div class="col-span-4">Item / Component</div>
+                        <div class="col-span-4">Specification / Description</div>
+                        <div class="col-span-2">Quantity</div>
+                        <div class="col-span-1"></div>
+                      </div>
+                      <div class="divide-y divide-[#F1F2FA] bg-white">
+                        {#each bomRows as row, idx (row.id)}
+                          <div class="grid grid-cols-12 items-center gap-2 px-3 py-2">
+                            <div class="col-span-1 text-center text-xs font-extrabold text-[#5B3DF5]">
+                              {idx + 1}
+                            </div>
+                            <input
+                              type="text"
+                              bind:value={row.item}
+                              placeholder="Enter item / component"
+                              class="col-span-4 rounded-lg border border-[#C4B5FD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              bind:value={row.specification}
+                              placeholder="Enter specification / description"
+                              class="col-span-4 rounded-lg border border-[#C4B5FD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              bind:value={row.quantity}
+                              placeholder="Enter quantity"
+                              class="col-span-2 rounded-lg border border-[#C4B5FD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
+                            />
+                            <div class="col-span-1 flex justify-end">
+                              <button
+                                type="button"
+                                onclick={() => removeBomRow(row.id)}
+                                aria-label="Remove BOM row"
+                                class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#5B3DF5] hover:bg-rose-50 hover:text-rose-600"
+                              >
+                                <Icon name="trash" size={15} />
+                              </button>
+                            </div>
                           </div>
-                          <input
-                            type="text"
-                            bind:value={row.item}
-                            placeholder="Enter item / component"
-                            class="col-span-4 rounded-lg border border-[#C4B5FD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
-                          />
-                          <input
-                            type="text"
-                            bind:value={row.specification}
-                            placeholder="Enter specification / description"
-                            class="col-span-4 rounded-lg border border-[#C4B5FD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
-                          />
-                          <input
-                            type="text"
-                            bind:value={row.quantity}
-                            placeholder="Enter quantity"
-                            class="col-span-2 rounded-lg border border-[#C4B5FD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
-                          />
-                          <div class="col-span-1 flex justify-end">
-                            <button
-                              type="button"
-                              onclick={() => removeBomRow(row.id)}
-                              aria-label="Remove BOM row"
-                              class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#5B3DF5] hover:bg-rose-50 hover:text-rose-600"
-                            >
-                              <Icon name="trash" size={15} />
-                            </button>
-                          </div>
-                        </div>
-                      {/each}
+                        {/each}
+                      </div>
                     </div>
                   </div>
+                  <div>
+                    <button
+                      type="button"
+                      onclick={addBomRow}
+                      class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] px-4 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:brightness-105"
+                    >
+                      <Icon name="plus" size={14} />
+                      <span>Add More Rows</span>
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <button
-                    type="button"
-                    onclick={addBomRow}
-                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] px-4 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:brightness-105"
-                  >
-                    <Icon name="plus" size={14} />
-                    <span>Add More Rows</span>
-                  </button>
-                </div>
-              </div>
 
-              <!-- Detailed Brief Description (Max 1,000 words) -->
-              <div class="flex items-start gap-3 border-t border-[#EDE9FE] pt-4">
-                <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="file-pen" size={20} />
-                </span>
-                <div class="min-w-0 flex-1">
-                  <label for="c-detailed-desc" class="mb-1.5 block text-sm font-extrabold text-[#1E1B4B]">
-                    Brief Description
+                <!-- Detailed Brief Description (Max 1,000 words) -->
+                <div class="flex flex-col gap-1.5 border-t border-[#DDD6FE] pt-4">
+                  <label for="c-detailed-desc" class="text-sm font-extrabold text-[#1E1B4B]">
+                    Detailed Description
                   </label>
-                  <div class="relative">
+                  <p class="text-xs text-slate-600">
+                    Provide full technical details of the design, calculations, modeling, and experiments.
+                  </p>
+                  <div class="relative w-full">
                     <textarea
                       id="c-detailed-desc"
-                      rows={4}
+                      rows={5}
                       value={detailedDesignDescription}
                       oninput={handleDetailedDescriptionInput}
                       placeholder="Enter a detailed description of the design, experiments, modeling, and other relevant details..."
-                      class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-2.5 pb-7 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
+                      class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-2.5 pb-7 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none"
                     ></textarea>
-                    <span class="pointer-events-none absolute right-2 bottom-2 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[10px] font-bold text-[#4C1D95]">
-                      {detailedDesignWordCount} / 1,000 words · Max 1,000 words
+                    <span class="pointer-events-none absolute right-2.5 bottom-2 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[11px] font-bold text-[#4C1D95]">
+                      {detailedDesignWordCount}/1000 words
                     </span>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
 
-        <!-- ================================================================ -->
-        <!-- STEP 4: MANUFACTURING (pc4.jpeg)                                  -->
-        <!-- ================================================================ -->
-        {:else if activeStep === 4}
-          <div class="flex flex-col gap-5 rounded-2xl border border-[#C4B5FD] bg-white p-4 sm:p-6">
-            <div class="flex items-start gap-3">
-              <span class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                <Icon name="factory" size={25} />
-              </span>
-              <div class="border-l-2 border-[#1E1B4B]/20 pl-3.5">
-                <h3 class="text-base font-extrabold text-[#1E1B4B] sm:text-lg">Manufacturing Detail</h3>
-                <p class="text-xs text-slate-600 sm:text-sm">
-                  Share the manufacturing process, fabrication process or production drawings, as applicable.
+          <!-- ================================================================ -->
+          <!-- STEP 4: MANUFACTURING (Central Project Development Section)      -->
+          <!-- ================================================================ -->
+          {:else if activeStep === 4}
+            <div class="flex flex-col gap-5 rounded-2xl border-2 border-[#6D4AFF] bg-gradient-to-b from-[#FAF9FF] to-white p-4 shadow-[0_8px_24px_rgba(91,61,245,0.10)] sm:p-6">
+              <div class="flex flex-col gap-1">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
+                    1
+                  </span>
+                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                    <Icon name="factory" size={15} />
+                  </span>
+                  <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Manufacturing Detail</h3>
+                  <span class="rounded-full border border-rose-400 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">
+                    Mandatory
+                  </span>
+                  <span class="rounded-full bg-[#5B3DF5] px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                    Core Development Section
+                  </span>
+                </div>
+                <p class="text-xs text-slate-600">
+                  Share the manufacturing process, fabrication process, machining steps, or production drawings (2 pictures, 2 videos).
                 </p>
               </div>
-            </div>
 
-            <SectionMediaUploader
-              maxSlots={4}
-              items={manufacturingMedia}
-              guidelineVariant="manufacturing"
-              onChange={(next) => (manufacturingMedia = next)}
-            />
+              <FixedSectionMediaSlots
+                sectionLabel="Manufacturing"
+                imageSlots={2}
+                videoSlots={2}
+                items={manufacturingMedia}
+                onChange={(next) => (manufacturingMedia = next)}
+                onShareToFeed={shareMediaItemToFeed}
+              />
 
-            <div class="flex flex-col gap-2 border-t border-[#EDE9FE] pt-4">
-              <div class="flex items-center gap-3">
-                <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="file-pen" size={20} />
-                </span>
-                <label for="d-mfg-desc" class="border-l-2 border-[#1E1B4B]/20 pl-3 text-base font-extrabold text-[#1E1B4B]">
+              <div class="flex flex-col gap-1.5 border-t border-[#DDD6FE] pt-4">
+                <label for="d-mfg-desc" class="text-sm font-extrabold text-[#1E1B4B]">
                   Brief Description
                 </label>
-              </div>
-              <div class="relative">
-                <textarea
-                  id="d-mfg-desc"
-                  rows={4}
-                  maxlength={500}
-                  bind:value={manufacturingDescription}
-                  placeholder="Enter a brief description of the manufacturing or fabrication details..."
-                  class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-3 pb-8 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
-                ></textarea>
-                <span class="pointer-events-none absolute right-2.5 bottom-2.5 rounded-md bg-[#EDE9FE] px-2.5 py-0.5 text-[11px] font-bold text-[#4C1D95]">
-                  {manufacturingDescription.length} / 500 characters · Max 500 characters
-                </span>
+                <p class="text-xs text-slate-600">
+                  Describe fabrication methods, tolerances, materials processing, or equipment used.
+                </p>
+                <div class="relative w-full">
+                  <textarea
+                    id="d-mfg-desc"
+                    rows={4}
+                    maxlength={500}
+                    bind:value={manufacturingDescription}
+                    placeholder="Enter a brief description of the manufacturing or fabrication details..."
+                    class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-3 pb-8 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none"
+                  ></textarea>
+                  <span class="pointer-events-none absolute right-2.5 bottom-2.5 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[11px] font-bold text-[#4C1D95]">
+                    {manufacturingDescription.length}/500
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
 
-        <!-- ================================================================ -->
-        <!-- STEP 5: PROTOTYPE ASSEMBLY & TESTING (pc5.jpeg)                   -->
-        <!-- ================================================================ -->
-        {:else if activeStep === 5}
-          <div class="flex flex-col gap-5 rounded-2xl border border-[#C4B5FD] bg-white p-4 sm:p-6">
-            <div class="flex items-start gap-3">
-              <span class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                <Icon name="wrench-screwdriver" size={24} />
-              </span>
-              <div class="border-l-2 border-[#1E1B4B]/20 pl-3.5">
-                <h3 class="text-base font-extrabold text-[#1E1B4B] sm:text-lg">
-                  Prototype Assembly &amp; Testing
-                </h3>
-                <p class="text-xs text-slate-600 sm:text-sm">
-                  Upload pictures or videos showing the assembly and testing of the prototype.
+          <!-- ================================================================ -->
+          <!-- STEP 5: ASSEMBLY AND TESTING (1 Image + 1 Video)                 -->
+          <!-- ================================================================ -->
+          {:else if activeStep === 5}
+            <div class="flex flex-col gap-5 rounded-2xl border border-[#C4B5FD] bg-white p-4 sm:p-6">
+              <div class="flex flex-col gap-1">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
+                    1
+                  </span>
+                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                    <Icon name="wrench-screwdriver" size={15} />
+                  </span>
+                  <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">
+                    Assembly and Testing
+                  </h3>
+                  <span class="rounded-full border border-rose-400 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">
+                    Mandatory
+                  </span>
+                </div>
+                <p class="text-xs text-slate-600">
+                  Upload pictures or videos showing component integration, bench setup, calibration, and testing (1 picture, 1 video).
                 </p>
               </div>
-            </div>
 
-            <SectionMediaUploader
-              maxSlots={4}
-              items={prototypeMedia}
-              headerTitle="Upload Pictures or Videos (Maximum 4)"
-              showHeaderIcons={true}
-              numberedSlots={true}
-              guidelineVariant="prototype"
-              onChange={(next) => (prototypeMedia = next)}
-            />
+              <FixedSectionMediaSlots
+                sectionLabel="Assembly and Testing"
+                imageSlots={1}
+                videoSlots={1}
+                items={testingAssemblyMedia}
+                onChange={(next) => (testingAssemblyMedia = next)}
+                onShareToFeed={shareMediaItemToFeed}
+              />
 
-            <div class="flex flex-col gap-2 border-t border-[#EDE9FE] pt-4">
-              <div class="flex items-center gap-3">
-                <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="file-pen" size={20} />
-                </span>
-                <label for="e-proto-desc" class="border-l-2 border-[#1E1B4B]/20 pl-3 text-base font-extrabold text-[#1E1B4B]">
+              <div class="flex flex-col gap-1.5 border-t border-[#EDE9FE] pt-4">
+                <label for="e-testing-desc" class="text-sm font-extrabold text-[#1E1B4B]">
                   Brief Description
                 </label>
-              </div>
-              <div class="relative">
-                <textarea
-                  id="e-proto-desc"
-                  rows={4}
-                  maxlength={500}
-                  bind:value={prototypeDescription}
-                  placeholder="Enter a brief description of the prototype assembly and testing..."
-                  class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-3 pb-8 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
-                ></textarea>
-                <span class="pointer-events-none absolute right-2.5 bottom-2.5 rounded-md bg-[#EDE9FE] px-2.5 py-0.5 text-[11px] font-bold text-[#4C1D95]">
-                  {prototypeDescription.length} / 500 characters · Max 500 characters
-                </span>
+                <p class="text-xs text-slate-600">
+                  Describe the assembly workflow, test procedure, measurements, and observations.
+                </p>
+                <div class="relative w-full">
+                  <textarea
+                    id="e-testing-desc"
+                    rows={4}
+                    maxlength={500}
+                    bind:value={testingAssemblyDescription}
+                    placeholder="Enter a brief description of the assembly and testing process..."
+                    class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-3 pb-8 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none"
+                  ></textarea>
+                  <span class="pointer-events-none absolute right-2.5 bottom-2.5 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[11px] font-bold text-[#4C1D95]">
+                    {testingAssemblyDescription.length}/500
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
 
-        <!-- ================================================================ -->
-        <!-- STEP 6: ADDITIONAL INFORMATION (pc6.jpeg)                         -->
-        <!-- ================================================================ -->
-        {:else if activeStep === 6}
-          <div class="flex flex-col divide-y divide-[#EDE9FE] rounded-2xl border border-[#C4B5FD] bg-white">
-            <!-- Publications -->
-            <div class="flex flex-col gap-3 p-4 sm:p-5">
-              <div class="flex items-start gap-3">
-                <span class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="file-graduation" size={24} />
-                </span>
-                <div class="border-l-2 border-[#1E1B4B]/20 pl-3.5">
-                  <h3 class="text-base font-extrabold text-[#1E1B4B]">Publications</h3>
+          <!-- ================================================================ -->
+          <!-- STEP 6: PROTOTYPE SHOWCASE (1 Image + 1 Video)                   -->
+          <!-- ================================================================ -->
+          {:else if activeStep === 6}
+            <div class="flex flex-col gap-5 rounded-2xl border border-[#C4B5FD] bg-white p-4 sm:p-6">
+              <div class="flex flex-col gap-1">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
+                    1
+                  </span>
+                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                    <Icon name="rocket" size={15} />
+                  </span>
+                  <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">
+                    Prototype Showcase
+                  </h3>
+                  <span class="rounded-full border border-rose-400 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-600">
+                    Mandatory
+                  </span>
+                </div>
+                <p class="text-xs text-slate-600">
+                  Provide evidence of the functional prototypes. Upload clear visual proof of the working prototype in operation (1 picture, 1 video).
+                </p>
+              </div>
+
+              <FixedSectionMediaSlots
+                sectionLabel="Prototype Showcase"
+                imageSlots={1}
+                videoSlots={1}
+                items={prototypeShowcaseMedia}
+                onChange={(next) => (prototypeShowcaseMedia = next)}
+                onShareToFeed={shareMediaItemToFeed}
+              />
+
+              <div class="flex flex-col gap-1.5 border-t border-[#EDE9FE] pt-4">
+                <label for="f-showcase-desc" class="text-sm font-extrabold text-[#1E1B4B]">
+                  Functional Prototype Summary
+                </label>
+                <p class="text-xs text-slate-600">
+                  Explain what is demonstrated by the working prototype, achieved performance metrics, and operating conditions.
+                </p>
+                <div class="relative w-full">
+                  <textarea
+                    id="f-showcase-desc"
+                    rows={4}
+                    maxlength={500}
+                    bind:value={prototypeShowcaseDescription}
+                    placeholder="Describe the working prototype demonstration and key functional outcomes..."
+                    class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-3 pb-8 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none"
+                  ></textarea>
+                  <span class="pointer-events-none absolute right-2.5 bottom-2.5 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[11px] font-bold text-[#4C1D95]">
+                    {prototypeShowcaseDescription.length}/500
+                  </span>
+                </div>
+              </div>
+            </div>
+
+          <!-- ================================================================ -->
+          <!-- STEP 7: IP AND TECHNOLOGY READINESS LEVEL (TRL 1–9)              -->
+          <!-- ================================================================ -->
+          {:else if activeStep === 7}
+            <div class="flex flex-col divide-y divide-[#EDE9FE] rounded-2xl border border-[#C4B5FD] bg-white">
+              <!-- 1. Publications -->
+              <div class="flex flex-col gap-2.5 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
+                      1
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="file-graduation" size={15} />
+                    </span>
+                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Publications</h3>
+                    <span class="rounded-full border border-[#A78BFA] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
+                      Optional
+                    </span>
+                  </div>
                   <p class="text-xs text-slate-600">
                     Provide publication details (e.g., title, authors, journal/conference, year, etc.).
                   </p>
                 </div>
+                <div class="flex w-full flex-col gap-2">
+                  {#each publications as pub, idx (idx)}
+                    <div class="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={pub}
+                        oninput={(e) =>
+                          (publications = updateStringList(
+                            publications,
+                            idx,
+                            (e.currentTarget as HTMLInputElement).value,
+                          ))}
+                        placeholder="Enter publication details..."
+                        class="flex-1 rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
+                      />
+                      {#if publications.length > 1}
+                        <button
+                          type="button"
+                          onclick={() => (publications = removeStringListItem(publications, idx))}
+                          aria-label="Remove publication"
+                          class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[#5B3DF5] hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <Icon name="trash" size={16} />
+                        </button>
+                      {/if}
+                      {#if idx === publications.length - 1}
+                        <button
+                          type="button"
+                          onclick={() => (publications = [...publications, ''])}
+                          class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#EDE9FE] px-3.5 py-2 text-xs font-extrabold text-[#4C1D95] transition hover:bg-[#DDD6FE]"
+                        >
+                          <Icon name="plus" size={14} />
+                          <span>Add More</span>
+                        </button>
+                      {/if}
+                    </div>
+                  {/each}
+                </div>
               </div>
-              <div class="flex flex-col gap-2 sm:pl-[60px]">
-                {#each publications as pub, idx (idx)}
-                  <div class="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={pub}
-                      oninput={(e) =>
-                        (publications = updateStringList(
-                          publications,
-                          idx,
-                          (e.currentTarget as HTMLInputElement).value,
-                        ))}
-                      placeholder="Enter publication details..."
-                      class="flex-1 rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
-                    />
-                    {#if publications.length > 1}
-                      <button
-                        type="button"
-                        onclick={() => (publications = removeStringListItem(publications, idx))}
-                        aria-label="Remove publication"
-                        class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[#5B3DF5] hover:bg-rose-50 hover:text-rose-600"
-                      >
-                        <Icon name="trash" size={16} />
-                      </button>
-                    {/if}
-                    {#if idx === publications.length - 1}
-                      <button
-                        type="button"
-                        onclick={() => (publications = [...publications, ''])}
-                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#EDE9FE] px-3.5 py-2 text-xs font-extrabold text-[#4C1D95] transition hover:bg-[#DDD6FE]"
-                      >
-                        <Icon name="plus" size={14} />
-                        <span>Add More</span>
-                      </button>
-                    {/if}
-                  </div>
-                {/each}
-              </div>
-            </div>
 
-            <!-- Patents -->
-            <div class="flex flex-col gap-3 p-4 sm:p-5">
-              <div class="flex items-start gap-3">
-                <span class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="file-award" size={24} />
-                </span>
-                <div class="border-l-2 border-[#1E1B4B]/20 pl-3.5">
-                  <h3 class="text-base font-extrabold text-[#1E1B4B]">Patents</h3>
+              <!-- 2. Patents -->
+              <div class="flex flex-col gap-2.5 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
+                      2
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="file-award" size={15} />
+                    </span>
+                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Patents</h3>
+                    <span class="rounded-full border border-[#A78BFA] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
+                      Optional
+                    </span>
+                  </div>
                   <p class="text-xs text-slate-600">
                     Provide patent details (e.g., title, application no., status, year, etc.).
                   </p>
                 </div>
+                <div class="flex w-full flex-col gap-2">
+                  {#each patents as pat, idx (idx)}
+                    <div class="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={pat}
+                        oninput={(e) =>
+                          (patents = updateStringList(
+                            patents,
+                            idx,
+                            (e.currentTarget as HTMLInputElement).value,
+                          ))}
+                        placeholder="Enter patent details..."
+                        class="flex-1 rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
+                      />
+                      {#if patents.length > 1}
+                        <button
+                          type="button"
+                          onclick={() => (patents = removeStringListItem(patents, idx))}
+                          aria-label="Remove patent"
+                          class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[#5B3DF5] hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <Icon name="trash" size={16} />
+                        </button>
+                      {/if}
+                      {#if idx === patents.length - 1}
+                        <button
+                          type="button"
+                          onclick={() => (patents = [...patents, ''])}
+                          class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#EDE9FE] px-3.5 py-2 text-xs font-extrabold text-[#4C1D95] transition hover:bg-[#DDD6FE]"
+                        >
+                          <Icon name="plus" size={14} />
+                          <span>Add More</span>
+                        </button>
+                      {/if}
+                    </div>
+                  {/each}
+                </div>
               </div>
-              <div class="flex flex-col gap-2 sm:pl-[60px]">
-                {#each patents as pat, idx (idx)}
-                  <div class="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={pat}
-                      oninput={(e) =>
-                        (patents = updateStringList(
-                          patents,
-                          idx,
-                          (e.currentTarget as HTMLInputElement).value,
-                        ))}
-                      placeholder="Enter patent details..."
-                      class="flex-1 rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
-                    />
-                    {#if patents.length > 1}
-                      <button
-                        type="button"
-                        onclick={() => (patents = removeStringListItem(patents, idx))}
-                        aria-label="Remove patent"
-                        class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[#5B3DF5] hover:bg-rose-50 hover:text-rose-600"
-                      >
-                        <Icon name="trash" size={16} />
-                      </button>
-                    {/if}
-                    {#if idx === patents.length - 1}
-                      <button
-                        type="button"
-                        onclick={() => (patents = [...patents, ''])}
-                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#EDE9FE] px-3.5 py-2 text-xs font-extrabold text-[#4C1D95] transition hover:bg-[#DDD6FE]"
-                      >
-                        <Icon name="plus" size={14} />
-                        <span>Add More</span>
-                      </button>
-                    {/if}
-                  </div>
-                {/each}
-              </div>
-            </div>
 
-            <!-- Awards -->
-            <div class="flex flex-col gap-3 p-4 sm:p-5">
-              <div class="flex items-start gap-3">
-                <span class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="trophy" size={24} />
-                </span>
-                <div class="border-l-2 border-[#1E1B4B]/20 pl-3.5">
-                  <h3 class="text-base font-extrabold text-[#1E1B4B]">Awards</h3>
+              <!-- 3. Awards -->
+              <div class="flex flex-col gap-2.5 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
+                      3
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="trophy" size={15} />
+                    </span>
+                    <h3 class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">Awards</h3>
+                    <span class="rounded-full border border-[#A78BFA] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
+                      Optional
+                    </span>
+                  </div>
                   <p class="text-xs text-slate-600">
                     Provide award details (e.g., name of award, awarding agency, year, etc.).
                   </p>
                 </div>
-              </div>
-              <div class="flex flex-col gap-2 sm:pl-[60px]">
-                {#each awards as aw, idx (idx)}
-                  <div class="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={aw}
-                      oninput={(e) =>
-                        (awards = updateStringList(
-                          awards,
-                          idx,
-                          (e.currentTarget as HTMLInputElement).value,
-                        ))}
-                      placeholder="Enter award details..."
-                      class="flex-1 rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
-                    />
-                    {#if awards.length > 1}
-                      <button
-                        type="button"
-                        onclick={() => (awards = removeStringListItem(awards, idx))}
-                        aria-label="Remove award"
-                        class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[#5B3DF5] hover:bg-rose-50 hover:text-rose-600"
-                      >
-                        <Icon name="trash" size={16} />
-                      </button>
-                    {/if}
-                    {#if idx === awards.length - 1}
-                      <button
-                        type="button"
-                        onclick={() => (awards = [...awards, ''])}
-                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#EDE9FE] px-3.5 py-2 text-xs font-extrabold text-[#4C1D95] transition hover:bg-[#DDD6FE]"
-                      >
-                        <Icon name="plus" size={14} />
-                        <span>Add More</span>
-                      </button>
-                    {/if}
-                  </div>
-                {/each}
-              </div>
-            </div>
-
-            <!-- Additional Remarks -->
-            <div class="flex flex-col gap-3 p-4 sm:p-5">
-              <div class="flex items-center gap-3">
-                <span class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#1E1B4B]">
-                  <Icon name="file-pen" size={23} />
-                </span>
-                <label for="f-remarks" class="border-l-2 border-[#1E1B4B]/20 pl-3.5 text-base font-extrabold text-[#1E1B4B]">
-                  Additional Remarks
-                </label>
-              </div>
-              <div class="relative sm:pl-[60px]">
-                <textarea
-                  id="f-remarks"
-                  rows={3}
-                  maxlength={500}
-                  bind:value={additionalRemarks}
-                  placeholder="Enter any additional information related to the project..."
-                  class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-2.5 pb-7 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
-                ></textarea>
-                <span class="pointer-events-none absolute right-2 bottom-2 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[10px] font-bold text-[#4C1D95]">
-                  {additionalRemarks.length} / 500 characters · Max 500 characters
-                </span>
-              </div>
-            </div>
-          </div>
-
-        <!-- ================================================================ -->
-        <!-- STEP 7: PORTFOLIO (pc7.jpeg)                                      -->
-        <!-- ================================================================ -->
-        {:else if activeStep === 7}
-          <div class="flex flex-col gap-5">
-            <!-- Step 1–6 Mandatory Completion Checklist -->
-            <div class="flex flex-col gap-4 rounded-2xl border border-[#C4B5FD] bg-white p-5 sm:p-6">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2.5">
-                  <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#5B3DF5]">
-                    <Icon name="clipboard-list" size={20} />
-                  </span>
-                  <div>
-                    <h3 class="text-base font-extrabold text-[#1E1B4B]">
-                      Mandatory Steps Checklist (Steps 1–6)
-                    </h3>
-                    <p class="text-xs text-slate-600">
-                      All steps are validated before generating your project portfolio.
-                    </p>
-                  </div>
-                </div>
-                <span
-                  class="rounded-full px-3 py-1 text-xs font-extrabold {allStepValidationFailures.length === 0
-                    ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                    : 'border border-amber-200 bg-amber-50 text-amber-800'}"
-                >
-                  {6 - allStepValidationFailures.length} / 6 steps ready
-                </span>
-              </div>
-
-              <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {#each STEPS.slice(0, 6) as st (st.step)}
-                  {@const errs = getStepErrors(st.step)}
-                  {@const done = errs.length === 0}
-                  <button
-                    type="button"
-                    onclick={() => selectStep(st.step)}
-                    class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs transition {done
-                      ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:border-emerald-300'
-                      : hasAttemptedFinalSubmit
-                        ? 'border-rose-300 bg-rose-50/80 text-rose-900 hover:border-rose-400'
-                        : 'border-[#E8EAF6] bg-[#FAF9FF] text-[#1E1B4B] hover:border-[#C4B5FD]'}"
-                  >
-                    <div class="flex min-w-0 items-center gap-2">
-                      <Icon
-                        name={done ? 'check-circle' : 'alert-circle'}
-                        size={16}
-                        class={done
-                          ? 'shrink-0 text-emerald-600'
-                          : hasAttemptedFinalSubmit
-                            ? 'shrink-0 text-rose-600'
-                            : 'shrink-0 text-amber-600'}
+                <div class="flex w-full flex-col gap-2">
+                  {#each awards as aw, idx (idx)}
+                    <div class="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={aw}
+                        oninput={(e) =>
+                          (awards = updateStringList(
+                            awards,
+                            idx,
+                            (e.currentTarget as HTMLInputElement).value,
+                          ))}
+                        placeholder="Enter award details..."
+                        class="flex-1 rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:outline-none"
                       />
-                      <div class="min-w-0">
-                        <strong class="block truncate font-extrabold">
-                          Step {st.index}: {st.navTitle}
-                        </strong>
-                        <span class="block truncate text-[11px] opacity-80">
-                          {done ? 'Complete' : `${errs.length} required ${errs.length === 1 ? 'item' : 'items'} missing`}
-                        </span>
-                      </div>
+                      {#if awards.length > 1}
+                        <button
+                          type="button"
+                          onclick={() => (awards = removeStringListItem(awards, idx))}
+                          aria-label="Remove award"
+                          class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[#5B3DF5] hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <Icon name="trash" size={16} />
+                        </button>
+                      {/if}
+                      {#if idx === awards.length - 1}
+                        <button
+                          type="button"
+                          onclick={() => (awards = [...awards, ''])}
+                          class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#EDE9FE] px-3.5 py-2 text-xs font-extrabold text-[#4C1D95] transition hover:bg-[#DDD6FE]"
+                        >
+                          <Icon name="plus" size={14} />
+                          <span>Add More</span>
+                        </button>
+                      {/if}
                     </div>
-                    <Icon name="chevron-right" size={14} class="shrink-0 opacity-60" />
-                  </button>
-                {/each}
+                  {/each}
+                </div>
               </div>
-            </div>
 
-            <!-- Card 1: Generate Portfolio -->
-            <div class="flex flex-col gap-6 rounded-2xl border border-[#C4B5FD] bg-white p-5 sm:p-7">
-              <div class="flex items-start gap-3.5">
-                <span class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#5B3DF5]">
-                  <Icon name="file-clock" size={26} />
-                </span>
-                <div class="border-l-2 border-[#1E1B4B]/20 pl-3.5">
-                  <h3 class="text-lg font-extrabold text-[#1E1B4B]">Generate Portfolio</h3>
-                  <p class="mt-0.5 text-xs text-slate-600 sm:text-sm">
-                    Click the button below to validate all steps (Steps 1–6) and create your consolidated project portfolio.
+              <!-- 4. Technology Readiness Level (TRL 1–9) -->
+              <div class="flex flex-col gap-2.5 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                      <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
+                        4
+                      </span>
+                      <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                        <Icon name="bar-chart-up" size={15} />
+                      </span>
+                      <label for="g-trl-select" class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">
+                        Technology Readiness Level (TRL)
+                      </label>
+                      <span class="rounded-full border border-[#A78BFA] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
+                        Optional / Recommended
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onclick={() => (showTrlGuide = !showTrlGuide)}
+                      class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#C4B5FD] bg-[#F5F3FF] px-3 py-1 text-[11px] font-bold text-[#5B3DF5] hover:bg-[#EDE9FE]"
+                    >
+                      <Icon name="info" size={13} />
+                      <span>{showTrlGuide ? 'Hide TRL 1–9 Guide' : 'View TRL 1–9 Chart'}</span>
+                    </button>
+                  </div>
+                  <p class="text-xs text-slate-600">
+                    Select the current maturity stage of your innovation from TRL 1 to TRL 9. Investors and incubators typically focus on projects at <strong>TRL 4–6 and above</strong>.
                   </p>
                 </div>
+                <div class="flex w-full flex-col gap-3">
+                  <select
+                    id="g-trl-select"
+                    value={trl === null ? '' : String(trl)}
+                    onchange={(e) => {
+                      const raw = (e.currentTarget as HTMLSelectElement).value;
+                      trl = raw ? Number(raw) : null;
+                    }}
+                    class="w-full cursor-pointer rounded-xl border border-[#C4B5FD] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#1E1B4B] focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none"
+                  >
+                    <option value="">Select Technology Readiness Level (TRL 1 – TRL 9)</option>
+                    {#each TRL_OPTIONS as item (item.value)}
+                      <option value={String(item.value)}>{item.label}</option>
+                    {/each}
+                  </select>
+
+                  {#if showTrlGuide}
+                    <div class="rounded-2xl border border-[#DDD6FE] bg-[#FAF9FF] p-4">
+                      <div class="flex flex-col gap-3">
+                        {#each [
+                          { phase: 'DEPLOYMENT', color: 'bg-amber-500 text-white', labelColor: 'text-amber-600', levels: TRL_OPTIONS.filter((o) => o.phase === 'DEPLOYMENT').reverse() },
+                          { phase: 'DEVELOPMENT', color: 'bg-orange-500 text-white', labelColor: 'text-orange-600', levels: TRL_OPTIONS.filter((o) => o.phase === 'DEVELOPMENT').reverse() },
+                          { phase: 'RESEARCH', color: 'bg-[#6D4AFF] text-white', labelColor: 'text-[#6D4AFF]', levels: TRL_OPTIONS.filter((o) => o.phase === 'RESEARCH').reverse() },
+                        ] as group (group.phase)}
+                          <div class="grid grid-cols-1 gap-2 sm:grid-cols-[120px_1fr] sm:items-center">
+                            <span class="text-xs font-extrabold tracking-wider uppercase {group.labelColor}">
+                              {group.phase}
+                            </span>
+                            <div class="flex flex-col gap-1.5">
+                              {#each group.levels as lvl (lvl.value)}
+                                <button
+                                  type="button"
+                                  onclick={() => (trl = lvl.value)}
+                                  class="flex cursor-pointer items-center gap-2.5 rounded-xl border px-2.5 py-1.5 text-left text-xs transition {trl === lvl.value
+                                    ? 'border-[#5B3DF5] bg-[#EDE9FE] font-extrabold text-[#1E1B4B]'
+                                    : 'border-slate-200 bg-white font-semibold text-slate-700 hover:border-[#C4B5FD]'}"
+                                >
+                                  <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-extrabold {group.color}">
+                                    {lvl.value}
+                                  </span>
+                                  <span class="uppercase">{lvl.shortTitle}</span>
+                                </button>
+                              {/each}
+                            </div>
+                          </div>
+                        {/each}
+                      </div>
+                    </div>
+                  {/if}
+                </div>
               </div>
 
-              <div class="flex justify-center py-2">
-                <button
-                  type="button"
-                  disabled={isGeneratingPortfolio || isSaving}
-                  onclick={handleGeneratePortfolio}
-                  class="inline-flex min-w-[260px] cursor-pointer items-center justify-center gap-3 rounded-full bg-gradient-to-r from-[#4F46E5] via-[#6D4AFF] to-[#7C3AED] px-8 py-4 text-base font-extrabold text-white shadow-[0_12px_28px_rgba(109,74,255,0.34)] transition hover:brightness-105 disabled:cursor-wait disabled:opacity-70"
-                >
-                  {#if isGeneratingPortfolio}
-                    <Spinner size="sm" />
-                    <span>Generating Portfolio...</span>
-                  {:else}
-                    <Icon name="file-down" size={22} />
-                    <span>Generate Portfolio</span>
-                  {/if}
-                </button>
+              <!-- 5. Additional Remarks -->
+              <div class="flex flex-col gap-2.5 p-4 sm:p-6">
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
+                      5
+                    </span>
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="file-pen" size={15} />
+                    </span>
+                    <label for="g-remarks" class="text-sm font-extrabold text-[#1E1B4B] sm:text-base">
+                      Additional Remarks
+                    </label>
+                    <span class="rounded-full border border-[#A78BFA] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-bold text-[#5B3DF5]">
+                      Optional
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-600">
+                    Share any additional context, commercialization roadmap, or notes for reviewers and collaborators.
+                  </p>
+                </div>
+                <div class="relative w-full">
+                  <textarea
+                    id="g-remarks"
+                    rows={3}
+                    maxlength={500}
+                    bind:value={additionalRemarks}
+                    placeholder="Enter any additional information related to the project..."
+                    class="w-full rounded-xl border border-[#C4B5FD] bg-white px-3.5 pt-2.5 pb-7 text-sm font-medium text-[#1E1B4B] placeholder:text-slate-400 focus:border-[#6D4AFF] focus:ring-2 focus:ring-[#6D4AFF]/20 focus:outline-none"
+                  ></textarea>
+                  <span class="pointer-events-none absolute right-2.5 bottom-2 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[11px] font-bold text-[#4C1D95]">
+                    {additionalRemarks.length}/500
+                  </span>
+                </div>
               </div>
             </div>
 
-            <!-- Card 2: Generated Portfolio -->
-            {#if savedShortId && (portfolioGeneratedAt || !isDraft)}
+          <!-- ================================================================ -->
+          <!-- STEP 8: PORTFOLIO                                                 -->
+          <!-- ================================================================ -->
+          {:else if activeStep === 8}
+            <div class="flex flex-col gap-5">
+              <!-- Steps 1–7 Readiness Checklist -->
+              <div class="flex flex-col gap-4 rounded-2xl border border-[#C4B5FD] bg-white p-5 sm:p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5">
+                    <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="clipboard-list" size={20} />
+                    </span>
+                    <div>
+                      <h3 class="text-base font-extrabold text-[#1E1B4B]">
+                        Mandatory Steps Checklist (Steps 1–7)
+                      </h3>
+                      <p class="text-xs text-slate-600">
+                        All steps and the project declaration are validated before generating your portfolio.
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    class="rounded-full px-3 py-1 text-xs font-extrabold {allStepValidationFailures.length === 0
+                      ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'border border-amber-200 bg-amber-50 text-amber-800'}"
+                  >
+                    {7 - allStepValidationFailures.length} / 7 steps ready
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                  {#each STEPS.slice(0, 7) as st (st.step)}
+                    {@const errs = getStepErrors(st.step)}
+                    {@const done = errs.length === 0}
+                    <button
+                      type="button"
+                      onclick={() => selectStep(st.step)}
+                      class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs transition {done
+                        ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:border-emerald-300'
+                        : hasAttemptedFinalSubmit
+                          ? 'border-rose-300 bg-rose-50/80 text-rose-900 hover:border-rose-400'
+                          : 'border-[#E8EAF6] bg-[#FAF9FF] text-[#1E1B4B] hover:border-[#C4B5FD]'}"
+                    >
+                      <div class="flex min-w-0 items-center gap-2">
+                        <Icon
+                          name={done ? 'check-circle' : 'alert-circle'}
+                          size={16}
+                          class={done
+                            ? 'shrink-0 text-emerald-600'
+                            : hasAttemptedFinalSubmit
+                              ? 'shrink-0 text-rose-600'
+                              : 'shrink-0 text-amber-600'}
+                        />
+                        <div class="min-w-0">
+                          <strong class="block truncate font-extrabold">
+                            Step {st.index}: {st.navTitle}
+                          </strong>
+                          <span class="block truncate text-[11px] opacity-80">
+                            {done ? 'Complete' : `${errs.length} required ${errs.length === 1 ? 'item' : 'items'} missing`}
+                          </span>
+                        </div>
+                      </div>
+                      <Icon name="chevron-right" size={14} class="shrink-0 opacity-60" />
+                    </button>
+                  {/each}
+                </div>
+              </div>
+
+              <!-- Card 1: Portfolio Visibility & Generate Portfolio -->
               <div class="flex flex-col gap-5 rounded-2xl border border-[#C4B5FD] bg-white p-5 sm:p-7">
                 <div class="flex items-start gap-3.5">
                   <span class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#5B3DF5]">
-                    <Icon name="link" size={24} />
+                    <Icon name="file-clock" size={26} />
                   </span>
                   <div class="border-l-2 border-[#1E1B4B]/20 pl-3.5">
-                    <h3 class="text-lg font-extrabold text-[#1E1B4B]">Generated Portfolio</h3>
+                    <h3 class="text-lg font-extrabold text-[#1E1B4B]">Generate Project Portfolio</h3>
                     <p class="mt-0.5 text-xs text-slate-600 sm:text-sm">
-                      Your project portfolio has been generated successfully.
+                      Each project generates its own separate portfolio saved to your profile (portfolios from multiple projects stay separate to showcase your full volume of work).
                     </p>
                   </div>
                 </div>
 
-                <!-- Shareable URL Bar -->
-                <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DDD6FE] bg-[#EDE9FE]/75 px-4 py-3.5">
-                  <div class="flex min-w-0 flex-1 items-center gap-2.5">
-                    <Icon name="link" size={18} class="shrink-0 text-[#5B3DF5]" />
-                    <a
-                      href={`/portfolio/${savedShortId}`}
-                      class="truncate text-sm font-extrabold text-[#4F46E5] no-underline hover:underline sm:text-base"
-                    >
-                      {generatedPortfolioUrl}
-                    </a>
-                  </div>
-                  <button
-                    type="button"
-                    onclick={copyPortfolioUrl}
-                    title="Copy portfolio link"
-                    aria-label="Copy portfolio link"
-                    class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white text-[#1E1B4B] shadow-2xs transition hover:bg-[#5B3DF5] hover:text-white"
-                  >
-                    <Icon name="copy" size={17} />
-                  </button>
-                </div>
-
-                <!-- Bottom 2-Column Info Row -->
-                <div class="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-2 sm:divide-x sm:divide-[#DDD6FE]">
-                  <div class="flex items-center gap-3 text-xs font-semibold text-[#1E1B4B]">
-                    <Icon name="check-circle" size={24} class="shrink-0 text-emerald-600" />
-                    <span>
-                      The portfolio link has been saved in your profile under
-                      <a href="/projects" class="font-extrabold text-[#5B3DF5] hover:underline">“My Projects”</a>.
-                    </span>
-                  </div>
-                  <div class="flex items-center gap-3 text-xs font-semibold text-[#1E1B4B] sm:pl-5">
+                <!-- Public / Private Portfolio Visibility Selector -->
+                <div class="flex flex-col gap-2 rounded-2xl border border-[#DDD6FE] bg-[#FAF9FF] p-4">
+                  <span class="text-xs font-extrabold text-[#1E1B4B]">Portfolio Visibility</span>
+                  <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <button
                       type="button"
-                      onclick={sharePortfolioUrl}
-                      class="inline-flex cursor-pointer items-center gap-3 text-left transition hover:text-[#5B3DF5]"
+                      onclick={() => (portfolioVisibility = 'public')}
+                      class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-left transition {portfolioVisibility === 'public'
+                        ? 'border-[#5B3DF5] bg-white ring-2 ring-[#5B3DF5]/20'
+                        : 'border-slate-200 bg-white/70 hover:border-[#C4B5FD]'}"
                     >
-                      <Icon name="share-2" size={22} class="shrink-0 text-[#5B3DF5]" />
-                      <span>You can copy and share this link with others.</span>
+                      <Icon name="globe" size={18} class="mt-0.5 shrink-0 text-[#5B3DF5]" />
+                      <div>
+                        <strong class="block text-xs font-extrabold text-[#1E1B4B]">Public Portfolio</strong>
+                        <span class="text-[11px] text-slate-600">
+                          Visible on Collab47 and to all investors, recruiters, and via share link.
+                        </span>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onclick={() => (portfolioVisibility = 'private')}
+                      class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-left transition {portfolioVisibility === 'private'
+                        ? 'border-[#5B3DF5] bg-white ring-2 ring-[#5B3DF5]/20'
+                        : 'border-slate-200 bg-white/70 hover:border-[#C4B5FD]'}"
+                    >
+                      <Icon name="lock" size={18} class="mt-0.5 shrink-0 text-[#5B3DF5]" />
+                      <div>
+                        <strong class="block text-xs font-extrabold text-[#1E1B4B]">Private Portfolio</strong>
+                        <span class="text-[11px] text-slate-600">
+                          Saved in your database; visible only to you, accepted team members, and an invited supervisor.
+                        </span>
+                      </div>
                     </button>
                   </div>
                 </div>
-              </div>
-            {/if}
-          </div>
-        {/if}
 
-        <!-- Unified Stepper Save & Navigation Footer -->
-        <div class="mt-6 flex flex-col gap-3 border-t border-[#EDE9FE] pt-5">
-          {#if highlightSaveInstruction && currentStepHasUnsavedChanges}
-            <div
-              role="status"
-              class="flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 shadow-2xs"
-            >
-              <Icon name="info" size={16} class="shrink-0 text-amber-600" />
-              <span>
-                Please click the <strong class="underline">Save</strong> button below to save your changes before moving to the next step.
-              </span>
+                <div class="flex justify-center py-2">
+                  <button
+                    type="button"
+                    disabled={isGeneratingPortfolio || isSaving}
+                    onclick={handleGeneratePortfolio}
+                    class="inline-flex min-w-[260px] cursor-pointer items-center justify-center gap-3 rounded-full bg-gradient-to-r from-[#4F46E5] via-[#6D4AFF] to-[#7C3AED] px-8 py-4 text-base font-extrabold text-white shadow-[0_12px_28px_rgba(109,74,255,0.34)] transition hover:brightness-105 disabled:cursor-wait disabled:opacity-70"
+                  >
+                    {#if isGeneratingPortfolio}
+                      <Spinner size="sm" />
+                      <span>Generating Portfolio...</span>
+                    {:else}
+                      <Icon name="file-down" size={22} />
+                      <span>Generate Portfolio</span>
+                    {/if}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Card 2: Generated Portfolio -->
+              {#if savedShortId && (portfolioGeneratedAt || !isDraft)}
+                <div class="flex flex-col gap-5 rounded-2xl border border-[#C4B5FD] bg-white p-5 sm:p-7">
+                  <div class="flex items-start gap-3.5">
+                    <span class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#5B3DF5]">
+                      <Icon name="link" size={24} />
+                    </span>
+                    <div class="border-l-2 border-[#1E1B4B]/20 pl-3.5">
+                      <h3 class="text-lg font-extrabold text-[#1E1B4B]">Generated Portfolio</h3>
+                      <p class="mt-0.5 text-xs text-slate-600 sm:text-sm">
+                        Your project portfolio has been generated successfully.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DDD6FE] bg-[#EDE9FE]/75 px-4 py-3.5">
+                    <div class="flex min-w-0 flex-1 items-center gap-2.5">
+                      <Icon name="link" size={18} class="shrink-0 text-[#5B3DF5]" />
+                      <a
+                        href={`/portfolio/${savedShortId}`}
+                        class="truncate text-sm font-extrabold text-[#4F46E5] no-underline hover:underline sm:text-base"
+                      >
+                        {generatedPortfolioUrl}
+                      </a>
+                    </div>
+                    <button
+                      type="button"
+                      onclick={copyPortfolioUrl}
+                      title="Copy portfolio link"
+                      aria-label="Copy portfolio link"
+                      class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white text-[#1E1B4B] shadow-2xs transition hover:bg-[#5B3DF5] hover:text-white"
+                    >
+                      <Icon name="copy" size={17} />
+                    </button>
+                  </div>
+
+                  <div class="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-2 sm:divide-x sm:divide-[#DDD6FE]">
+                    <div class="flex items-center gap-3 text-xs font-semibold text-[#1E1B4B]">
+                      <Icon name="check-circle" size={24} class="shrink-0 text-emerald-600" />
+                      <span>
+                        The portfolio link has been saved in your profile under
+                        <a href="/projects" class="font-extrabold text-[#5B3DF5] hover:underline">“My Projects”</a>.
+                      </span>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs font-semibold text-[#1E1B4B] sm:pl-5">
+                      <button
+                        type="button"
+                        onclick={sharePortfolioUrl}
+                        class="inline-flex cursor-pointer items-center gap-3 text-left transition hover:text-[#5B3DF5]"
+                      >
+                        <Icon name="share-2" size={22} class="shrink-0 text-[#5B3DF5]" />
+                        <span>You can copy and share this link with others.</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              {/if}
+
+              {#if savedProjectId}
+                <SupervisorVerificationCard
+                  projectId={savedProjectId}
+                  verificationStatus={loadedProject?.verificationStatus ?? 'unverified'}
+                  verifiedByName={loadedProject?.verifiedByName ?? null}
+                  verifiedByHandle={loadedProject?.verifiedByHandle ?? null}
+                  verifiedSupervisorType={loadedProject?.verifiedSupervisorType ?? null}
+                  verifiedAt={loadedProject?.verifiedAt ?? null}
+                  verifications={loadedProject?.verifications ?? []}
+                  onRequested={(v) => {
+                    if (loadedProject) {
+                      loadedProject = {
+                        ...loadedProject,
+                        verificationStatus:
+                          loadedProject.verificationStatus === 'verified' ? 'verified' : 'pending',
+                        verifications: [v, ...(loadedProject.verifications ?? [])],
+                      };
+                    }
+                  }}
+                />
+              {/if}
             </div>
           {/if}
 
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <!-- Left: Save Actions (Steps 1–6) -->
-            <div class="flex flex-wrap items-center gap-2.5">
-              {#if activeStep !== 7}
-                <button
-                  bind:this={saveButtonEl}
-                  type="button"
-                  disabled={isSaving}
-                  onclick={() => persistProject({ publish: false, advanceAfterSave: false })}
-                  class="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-2 rounded-full border-2 px-5 py-2.5 text-sm font-extrabold shadow-2xs transition disabled:opacity-60 {highlightSaveInstruction && currentStepHasUnsavedChanges
-                    ? 'border-amber-500 bg-amber-50 text-amber-950 ring-4 ring-amber-400/60 hover:bg-amber-100'
-                    : 'border-[#5B3DF5] bg-white text-[#1E1B4B] hover:bg-[#F5F3FF]'}"
-                >
-                  {#if isSaving}
-                    <Spinner size="sm" />
-                  {:else}
-                    <Icon
-                      name="save"
-                      size={17}
-                      class={highlightSaveInstruction && currentStepHasUnsavedChanges
-                        ? 'text-amber-600'
-                        : 'text-[#5B3DF5]'}
-                    />
-                  {/if}
-                  <span>Save</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onclick={() => persistProject({ publish: true, navigateToDisplay: true })}
-                  class="inline-flex min-w-[172px] cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#5B3DF5] via-[#6D4AFF] to-[#7C3AED] px-6 py-2.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(109,74,255,0.28)] transition hover:brightness-105 disabled:opacity-60"
-                >
-                  <Icon name="eye" size={17} />
-                  <span>Save &amp; Display</span>
-                </button>
-              {/if}
-            </div>
+          <!-- Unified Stepper Save & Navigation Footer -->
+          <div class="mt-6 flex flex-col gap-3 border-t border-[#EDE9FE] pt-5">
+            {#if highlightSaveInstruction && currentStepHasUnsavedChanges}
+              <div
+                role="status"
+                class="flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 shadow-2xs"
+              >
+                <Icon name="info" size={16} class="shrink-0 text-amber-600" />
+                <span>
+                  Please click the <strong class="underline">Save</strong> button below to save your changes before moving to the next step.
+                </span>
+              </div>
+            {/if}
 
-            <!-- Right: Navigation Buttons (Previous + Next always on far right) -->
-            <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-              {#if activeStepMeta.index > 1}
-                {@const prev = STEPS[activeStepMeta.index - 2]!}
-                <button
-                  type="button"
-                  onclick={() => selectStep(prev.step)}
-                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E2E5F5] bg-[#FAF9FF] px-3.5 py-2.5 text-xs font-bold text-[#1E1B4B] transition hover:border-[#6D4AFF] hover:text-[#6D4AFF]"
-                >
-                  <Icon name="arrow-left" size={14} />
-                  <span>Previous: {prev.shortLabel}</span>
-                </button>
-              {/if}
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <!-- Left: Save Actions (Steps 1–7) -->
+              <div class="flex flex-wrap items-center gap-2.5">
+                {#if activeStep !== 8}
+                  <button
+                    bind:this={saveButtonEl}
+                    type="button"
+                    disabled={isSaving}
+                    onclick={() => persistProject({ publish: false, advanceAfterSave: false })}
+                    class="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-2 rounded-full border-2 px-5 py-2.5 text-sm font-extrabold shadow-2xs transition disabled:opacity-60 {highlightSaveInstruction && currentStepHasUnsavedChanges
+                      ? 'border-amber-500 bg-amber-50 text-amber-950 ring-4 ring-amber-400/60 hover:bg-amber-100'
+                      : 'border-[#5B3DF5] bg-white text-[#1E1B4B] hover:bg-[#F5F3FF]'}"
+                  >
+                    {#if isSaving}
+                      <Spinner size="sm" />
+                    {:else}
+                      <Icon
+                        name="save"
+                        size={17}
+                        class={highlightSaveInstruction && currentStepHasUnsavedChanges
+                          ? 'text-amber-600'
+                          : 'text-[#5B3DF5]'}
+                      />
+                    {/if}
+                    <span>Save</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSaving}
+                    onclick={() => persistProject({ publish: true, navigateToDisplay: true })}
+                    class="inline-flex min-w-[172px] cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#5B3DF5] via-[#6D4AFF] to-[#7C3AED] px-6 py-2.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(109,74,255,0.28)] transition hover:brightness-105 disabled:opacity-60"
+                  >
+                    <Icon name="eye" size={17} />
+                    <span>Save &amp; Display</span>
+                  </button>
+                {/if}
+              </div>
 
-              {#if activeStepMeta.index < STEPS.length}
-                {@const next = STEPS[activeStepMeta.index]!}
-                <button
-                  type="button"
-                  onclick={() => selectStep(next.step)}
-                  class="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#5B3DF5] bg-white px-5 py-2.5 text-sm font-extrabold text-[#1E1B4B] shadow-2xs transition hover:bg-[#F5F3FF]"
-                >
-                  <span>Next: {next.shortLabel}</span>
-                  <Icon name="arrow-right" size={16} class="text-[#5B3DF5]" />
-                </button>
-              {/if}
+              <!-- Right: Navigation Buttons -->
+              <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+                {#if activeStepMeta.index > 1}
+                  {@const prev = STEPS[activeStepMeta.index - 2]!}
+                  <button
+                    type="button"
+                    onclick={() => selectStep(prev.step)}
+                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E2E5F5] bg-[#FAF9FF] px-3.5 py-2.5 text-xs font-bold text-[#1E1B4B] transition hover:border-[#6D4AFF] hover:text-[#6D4AFF]"
+                  >
+                    <Icon name="arrow-left" size={14} />
+                    <span>Previous: {prev.shortLabel}</span>
+                  </button>
+                {/if}
+
+                {#if activeStepMeta.index < STEPS.length}
+                  {@const next = STEPS[activeStepMeta.index]!}
+                  <button
+                    type="button"
+                    onclick={() => selectStep(next.step)}
+                    class="inline-flex min-w-[136px] cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#5B3DF5] bg-white px-5 py-2.5 text-sm font-extrabold text-[#1E1B4B] shadow-2xs transition hover:bg-[#F5F3FF]"
+                  >
+                    <span>Next: {next.shortLabel}</span>
+                    <Icon name="arrow-right" size={16} class="text-[#5B3DF5]" />
+                  </button>
+                {/if}
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Subtle Dashboard Violet Wave Footer Accent (replaces blue wave in pc1–pc7) -->
-      <div
-        class="h-3 w-full bg-gradient-to-r from-[#4338CA] via-[#6D4AFF] to-[#A855F7]"
-        aria-hidden="true"
-      ></div>
-    </section>
-  {/if}
-</div>
+        <div
+          class="h-3 w-full bg-gradient-to-r from-[#4338CA] via-[#6D4AFF] to-[#A855F7]"
+          aria-hidden="true"
+        ></div>
+      </section>
+    {/if}
+  </div>
+{/if}
 
 {#if unsavedDialogTargetStep !== null && unsavedDialogTargetMeta}
   <div

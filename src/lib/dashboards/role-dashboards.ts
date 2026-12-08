@@ -16,6 +16,8 @@ export const EXTERNAL_DASHBOARD_ROLES: readonly AccountType[] = [
   'industry',
   'startup',
   'government',
+  'investor_vc',
+  'incubator',
   'others',
 ] as const;
 
@@ -40,8 +42,10 @@ export function resolveDashboardTranslationKey(
       return 'faculty';
     case 'industry':
     case 'startup':
+    case 'investor_vc':
       return 'industry';
     case 'government':
+    case 'incubator':
     case 'institution':
       return 'institution';
     case 'others':
@@ -518,6 +522,90 @@ export const ROLE_DASHBOARD_MAP: Record<AccountType, RoleDashboardDefinition> = 
         label: 'Mentor Profile',
         value: `${c.completeness}%`,
         delta: 'Advisor directory',
+        icon: 'shield-check',
+        color: 'blue',
+      },
+    ],
+  },
+
+  investor_vc: {
+    role: 'investor_vc',
+    shortLabel: 'Investors / VC',
+    badgeLabel: 'Investor & VC Workspace',
+    title: 'Investors & Venture Capital Dashboard',
+    subtitle:
+      'Discover high-TRL prototypes, evaluate proof-of-work teams, and connect with deep-tech founders.',
+    href: '/dashboard',
+    icon: 'trending-up',
+    primaryActionLabel: 'Post Funding Call',
+    stats: (c) => [
+      {
+        label: 'Verified Prototypes',
+        value: c.projectsCount,
+        delta: `${c.completedProjectsCount} completed builds`,
+        icon: 'rocket',
+        color: 'violet',
+      },
+      {
+        label: 'Shortlisted Teams',
+        value: c.shortlistedCandidatesCount,
+        delta: 'Deal pipeline',
+        icon: 'users',
+        color: 'emerald',
+      },
+      {
+        label: 'Open Calls',
+        value: c.opportunitiesCount,
+        delta: 'Grants & funding',
+        icon: 'briefcase',
+        color: 'amber',
+      },
+      {
+        label: 'Profile Strength',
+        value: `${c.completeness}%`,
+        delta: 'Investor directory',
+        icon: 'shield-check',
+        color: 'blue',
+      },
+    ],
+  },
+
+  incubator: {
+    role: 'incubator',
+    shortLabel: 'Incubators / Accelerator',
+    badgeLabel: 'Incubator & Accelerator Workspace',
+    title: 'Incubators & Accelerator Dashboard',
+    subtitle:
+      'Scout student and startup cohorts, mentor early-stage hardware builds, and track cohort progression.',
+    href: '/dashboard',
+    icon: 'building',
+    primaryActionLabel: 'Launch Cohort Call',
+    stats: (c) => [
+      {
+        label: 'Cohort Projects',
+        value: c.projectsCount,
+        delta: `${c.completedProjectsCount} ready to graduate`,
+        icon: 'layers',
+        color: 'violet',
+      },
+      {
+        label: 'Active Programs',
+        value: c.activeMissionsCount,
+        delta: 'Incubation tracks',
+        icon: 'rocket',
+        color: 'emerald',
+      },
+      {
+        label: 'Open Calls',
+        value: c.opportunitiesCount,
+        delta: 'Applications open',
+        icon: 'users',
+        color: 'amber',
+      },
+      {
+        label: 'Hub Profile',
+        value: `${c.completeness}%`,
+        delta: 'Incubator directory',
         icon: 'shield-check',
         color: 'blue',
       },

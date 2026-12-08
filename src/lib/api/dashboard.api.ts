@@ -121,6 +121,7 @@ export interface FeedPostComment {
   authorName: string;
   authorHandle: string;
   authorRole: string;
+  authorAvatarUrl?: string | null;
   body: string;
   likesCount: number;
   isLiked: boolean;

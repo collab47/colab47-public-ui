@@ -62,8 +62,24 @@
           {$t.ui.myProjects} ({$dashboardState.projects.length})
         </h1>
         <p class="mt-0.5 text-xs font-medium text-slate-500">
-          Projects you created or joined as an accepted contributor
+          Each project stays as its own separate portfolio so reviewers see your full volume of work.
         </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <a
+          href="/projects/new?type=quick"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 no-underline transition hover:bg-emerald-100 hover:no-underline"
+        >
+          <Icon name="zap" size={14} />
+          <span>Quick Project</span>
+        </a>
+        <a
+          href="/projects/new?type=advanced"
+          class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6366F1] via-[#7C3AED] to-[#8B5CF6] px-4 py-2 text-xs font-bold text-white no-underline shadow-sm transition hover:brightness-105 hover:no-underline"
+        >
+          <Icon name="rocket" size={14} />
+          <span>Advanced Project</span>
+        </a>
       </div>
     </div>
 
@@ -133,120 +149,164 @@
             (project.authorId && activeUser
               ? project.authorId === activeUser.id
               : project.membershipRole === 'owner')}
-          <article class="group flex flex-col overflow-hidden rounded-2xl border border-[#E8EAF6] bg-white shadow-[0_2px_10px_rgba(30,27,75,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-[#C4B5FD] hover:shadow-[0_12px_28px_rgba(109,74,255,0.12)]">
-            <!-- YouTube 16:9 Thumbnail Frame -->
-            <a href={`/projects/${project.id}`} class="relative block aspect-video overflow-hidden bg-[#0E0720] no-underline">
+          {@const captionText = project.brief || project.title}
+          {@const latestComment =
+            project.comments && project.comments.length > 0
+              ? project.comments[project.comments.length - 1]
+              : null}
+          <!-- Instagram-Style Project Card (Without Title) -->
+          <article class="group flex flex-col overflow-hidden rounded-2xl border border-[#E8EAF6] bg-white shadow-[0_2px_10px_rgba(30,27,75,0.04)] transition duration-200 hover:border-[#C4B5FD] hover:shadow-[0_10px_24px_rgba(109,74,255,0.08)]">
+            <!-- 1. Compact Creator Header Row -->
+            <div class="flex items-center justify-between gap-2.5 px-3.5 py-2.5">
+              <a
+                href={`/u/${project.authorHandle}`}
+                class="flex min-w-0 items-center gap-2.5 no-underline hover:no-underline"
+              >
+                <Avatar
+                  name={project.authorName}
+                  src={activeUser && project.authorId === activeUser.id ? activeUser.avatarUrl : project.authorAvatarUrl}
+                  size="sm"
+                  ring
+                />
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <strong class="truncate text-[13px] font-bold text-slate-900">
+                      {project.authorName}
+                    </strong>
+                    <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold {project.projectFormat === 'quick'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-[#EDE9FE] text-[#6D28D9]'}">
+                      {project.projectFormat === 'quick' ? 'Quick' : 'Advanced'}
+                    </span>
+                    {#if project.verificationStatus === 'verified'}
+                      <span class="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                        <Icon name="shield-check" size={10} />
+                        <span>Verified</span>
+                      </span>
+                    {/if}
+                    {#if project.visibility === 'private'}
+                      <span class="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                        Private
+                      </span>
+                    {/if}
+                    {#if project.isDraft}
+                      <span class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                        Draft
+                      </span>
+                    {/if}
+                  </div>
+                  <span class="block truncate text-[11px] text-slate-500">
+                    {project.sector} · {project.updatedLabel}
+                  </span>
+                </div>
+              </a>
+
+              <div class="flex shrink-0 items-center gap-1.5">
+                {#if isAuthor}
+                  <a
+                    href={`/projects/${project.id}/edit`}
+                    class="inline-flex items-center gap-1 rounded-full bg-[#F5F3FF] px-2.5 py-1 text-[11px] font-bold text-[#6D28D9] no-underline transition hover:bg-[#EDE9FE] hover:no-underline"
+                  >
+                    <span>{project.isDraft ? 'Resume' : 'Edit'}</span>
+                  </a>
+                {/if}
+                <a
+                  href={`/projects/${project.id}`}
+                  aria-label="Open project"
+                  title="View project"
+                  class="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-600 no-underline transition hover:bg-slate-100 hover:text-slate-900 hover:no-underline"
+                >
+                  <Icon name="more-horizontal" size={18} />
+                </a>
+              </div>
+            </div>
+
+            <!-- 2. Full-Bleed Edge-to-Edge Media Stage -->
+            <a
+              href={`/projects/${project.id}`}
+              class="relative block aspect-[4/3] w-full overflow-hidden border-y border-slate-100 bg-[#0E0720] no-underline"
+            >
               {#if coverMedia}
                 {#if coverMedia.kind === 'video'}
                   <!-- svelte-ignore a11y_media_has_caption -->
-                  <video src={coverMedia.url} muted playsinline preload="metadata" class="h-full w-full object-cover transition duration-500 group-hover:scale-105"></video>
+                  <video src={coverMedia.url} muted playsinline preload="metadata" class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"></video>
                 {:else}
-                  <img src={coverMedia.url} alt={coverMedia.title} class="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                  <img src={coverMedia.url} alt={coverMedia.title} class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]" />
                 {/if}
               {:else}
                 <div class="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-[#1E1B4B] via-[#4C1D95] to-[#7C3AED] text-white/85">
                   <Icon name="rocket" size={32} />
-                  <span class="text-[10px] font-bold tracking-wider uppercase text-purple-100/90">{project.sector}</span>
+                  <span class="text-[11px] font-bold tracking-wider uppercase text-purple-100/90">{project.sector}</span>
                 </div>
               {/if}
 
-              <div class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/75 via-black/25 to-transparent"></div>
-
-              <!-- Top-Left Status / Draft Pill -->
-              <div class="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5">
-                {#if project.isDraft}
-                  <span class="rounded-full bg-amber-500/95 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase shadow-xs">
-                    Draft
-                  </span>
-                {:else}
-                  <span class="inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase backdrop-blur-md">
-                    <span class="h-1.5 w-1.5 rounded-full {project.status === 'completed' ? 'bg-emerald-400' : 'bg-fuchsia-400'}"></span>
-                    <span>{project.status.replace('_', ' ')}</span>
-                  </span>
-                {/if}
-              </div>
-
-              <!-- Top-Right Media Count Badge -->
-              {#if project.media.length > 0}
-                <span class="pointer-events-none absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-md bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-md">
-                  <Icon name={coverMedia?.kind === 'video' ? 'play' : 'image'} size={10} />
-                  <span>{project.media.length}</span>
+              {#if project.media.length > 1}
+                <span class="pointer-events-none absolute top-2.5 right-2.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold tabular-nums text-white backdrop-blur-md">
+                  1 / {project.media.length}
                 </span>
               {/if}
-
-              <!-- Bottom-Right Sector Tag -->
-              <span class="pointer-events-none absolute right-2.5 bottom-2 rounded-md bg-black/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
-                {project.sector}
-              </span>
             </a>
 
-            <!-- YouTube Channel Avatar + Title + Subtitle -->
-            <div class="flex flex-1 flex-col gap-3 p-4">
-              <div class="flex items-start gap-2.5">
-                <div class="shrink-0 rounded-full bg-gradient-to-tr from-[#7C3AED] via-[#A855F7] to-[#EC4899] p-[2px]">
-                  <div class="rounded-full bg-white p-[1px]">
-                    <Avatar name={project.authorName} size="sm" />
-                  </div>
-                </div>
-                <div class="min-w-0 flex-1">
+            <!-- 3. Instagram Action Row + Inline Author & Caption (No Title) -->
+            <div class="flex flex-1 flex-col gap-2 px-3.5 pt-2.5 pb-3.5">
+              <div class="flex items-center justify-between gap-2 text-slate-900">
+                <div class="flex items-center gap-4">
                   <a
                     href={`/projects/${project.id}`}
-                    class="line-clamp-2 text-base leading-snug font-bold text-[#1E1B4B] no-underline transition hover:text-[#6D4AFF] hover:no-underline"
+                    class="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 no-underline transition hover:text-rose-500 hover:no-underline"
                   >
-                    {project.title}
-                  </a>
-                  <p class="mt-0.5 truncate text-[11px] font-medium text-slate-500">
-                    {project.authorName} · {project.contributorsCount} {project.contributorsCount === 1 ? 'member' : 'members'} · {project.updatedLabel}
-                  </p>
-                </div>
-              </div>
-
-              {#if project.brief}
-                <p class="line-clamp-2 text-xs leading-relaxed text-slate-600">{project.brief}</p>
-              {/if}
-
-              {#if project.tags.length > 0}
-                <div class="flex flex-wrap gap-1.5">
-                  {#each project.tags.slice(0, 4) as tag (tag)}
-                    <span class="rounded-full bg-[#F5F3FF] px-2 py-0.5 text-[10px] font-semibold text-[#6D28D9]">
-                      #{tag}
-                    </span>
-                  {/each}
-                </div>
-              {/if}
-
-              <!-- Instagram-Style Bottom Engagement Bar -->
-              <div class="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs">
-                <div class="flex items-center gap-3.5 text-slate-600">
-                  <span class="inline-flex items-center gap-1 font-bold">
-                    <Icon name="heart" size={14} class="text-rose-500" />
+                    <Icon name="heart" size={19} class={project.isLiked ? 'text-rose-500' : ''} />
                     <span class="tabular-nums">{project.likesCount ?? 0}</span>
-                  </span>
-                  <span class="inline-flex items-center gap-1 font-bold">
-                    <Icon name="message-square" size={14} class="text-slate-500" />
-                    <span class="tabular-nums">{project.commentsCount ?? 0}</span>
-                  </span>
-                </div>
-
-                <div class="flex items-center gap-2">
+                  </a>
                   <a
                     href={`/projects/${project.id}`}
-                    class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 no-underline hover:text-[#6D4AFF] hover:underline"
+                    class="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 no-underline transition hover:text-[#6D28D9] hover:no-underline"
                   >
-                    <Icon name="eye" size={13} />
-                    <span>View</span>
+                    <Icon name="message-square" size={18} />
+                    <span class="tabular-nums">{project.commentsCount ?? 0}</span>
                   </a>
-                  {#if isAuthor}
-                    <a
-                      href={`/projects/${project.id}/edit`}
-                      class="inline-flex items-center gap-1 rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-2.5 py-1 text-[11px] font-bold text-[#5B3DF5] no-underline hover:bg-[#EDE9FE] hover:no-underline"
-                    >
-                      <Icon name="file-text" size={12} />
-                      <span>{project.isDraft ? 'Resume Draft' : $t.forms.editProject}</span>
-                    </a>
-                  {/if}
+                  <a
+                    href={`/projects/${project.id}`}
+                    aria-label="View project details"
+                    class="inline-flex items-center text-slate-900 no-underline transition hover:text-[#6D28D9] hover:no-underline"
+                  >
+                    <Icon name="send" size={18} />
+                  </a>
                 </div>
+
+                <a
+                  href={`/projects/${project.id}`}
+                  aria-label="Open project"
+                  class="inline-flex items-center text-slate-900 no-underline transition hover:text-[#6D28D9] hover:no-underline"
+                >
+                  <Icon name="bookmark" size={19} />
+                </a>
               </div>
+
+              <!-- Inline Bold Author + Caption (Without Title) -->
+              <p class="line-clamp-3 text-[13px] leading-relaxed text-slate-800">
+                <a
+                  href={`/u/${project.authorHandle}`}
+                  class="mr-1.5 font-bold text-slate-900 no-underline hover:text-[#6D28D9] hover:no-underline"
+                >
+                  {project.authorName}
+                </a>
+                <a
+                  href={`/projects/${project.id}`}
+                  class="text-slate-700 no-underline hover:text-slate-900 hover:no-underline"
+                >
+                  {captionText}
+                </a>
+              </p>
+
+              <!-- Keywords & domains stay in the background (no hashtags on cards) -->
+
+              {#if latestComment}
+                <p class="mt-auto truncate text-xs text-slate-600">
+                  <strong class="mr-1.5 font-bold text-slate-900">{latestComment.authorName}</strong>
+                  <span>{latestComment.body}</span>
+                </p>
+              {/if}
             </div>
           </article>
         {/each}

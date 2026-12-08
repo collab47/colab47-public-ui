@@ -33,10 +33,10 @@
 
 {#if currentItem}
   <div class="flex flex-col">
-    <!-- YouTube 16:9 Cinema Stage × Carousel Matching Mockup -->
+    <!-- Clean Instagram Edge-to-Edge Media Stage × Carousel -->
     <div
-      class="group relative aspect-video w-full overflow-hidden bg-[#10131C] {bleed
-        ? 'rounded-2xl border border-slate-200/80'
+      class="group relative aspect-[4/3] w-full overflow-hidden bg-[#10131C] sm:aspect-[16/10] {bleed
+        ? 'rounded-none border-y border-slate-100'
         : 'rounded-2xl border border-slate-200'}"
     >
       {#if currentItem.kind === 'video'}
@@ -59,24 +59,10 @@
             src={currentItem.url}
             alt={currentItem.title}
             loading="lazy"
-            class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.015]"
+            class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.01]"
           />
         </button>
       {/if}
-
-      <!-- Top-Left Media Type Pill (📷 COVER / VIDEO / PHOTO) -->
-      <span
-        class="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1 text-[10px] font-bold tracking-wider text-white uppercase backdrop-blur-md"
-      >
-        <Icon name={currentItem.kind === 'video' ? 'video' : 'camera'} size={12} />
-        <span>
-          {currentItem.kind === 'video'
-            ? 'Video'
-            : currentItem.isCover
-              ? 'Cover'
-              : 'Photo'}
-        </span>
-      </span>
 
       <!-- Top-Right Carousel Counter Pill (1 / 2) -->
       {#if items.length > 1}

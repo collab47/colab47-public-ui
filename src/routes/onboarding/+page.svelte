@@ -20,6 +20,7 @@
   } from '$lib/stores';
   import {
     Alert,
+    Avatar,
     Badge,
     Button,
     Card,
@@ -55,6 +56,8 @@
     { value: 'industry', label: 'Industry' },
     { value: 'startup', label: 'Startup' },
     { value: 'government', label: 'Government' },
+    { value: 'investor_vc', label: 'Investors / VC' },
+    { value: 'incubator', label: 'Incubators / Accelerator' },
     { value: 'others', label: 'Others' },
   ];
 
@@ -106,6 +109,8 @@
         'industry',
         'startup',
         'government',
+        'investor_vc',
+        'incubator',
         'others',
       ]);
       const assigned = (profile.roles ?? [])
@@ -257,7 +262,7 @@
               hint="Select one or more roles. First selected role becomes your primary workspace."
               options={accountTypeOptions}
               bind:selected={accountTypes}
-              max={8}
+              max={10}
             />
 
             {#if occupationOptions.length > 0}
@@ -362,12 +367,14 @@
                 {isUploadingAvatar ? $t.ui.uploading : $t.forms.uploadAvatar}
               </label>
             </div>
-            {#if avatarUrl}
-              <div class="avatar-preview">
-                <img src={avatarUrl} alt="Avatar preview" />
-                <span>{$t.ui.completed}</span>
-              </div>
-            {/if}
+            <div class="avatar-preview">
+              <Avatar
+                name={$profileState.profile?.name ?? $authState.user?.name ?? handle}
+                src={avatarUrl}
+                size="md"
+              />
+              <span>{avatarUrl.trim() ? $t.ui.completed : 'Default initials avatar (upload a photo anytime)'}</span>
+            </div>
           </div>
         {/if}
 
@@ -494,14 +501,6 @@
     gap: 0.75rem;
     font-size: 0.82rem;
     color: var(--c47-ash);
-  }
-
-  .avatar-preview img {
-    width: 44px;
-    height: 44px;
-    border-radius: 999px;
-    object-fit: cover;
-    border: 1px solid var(--c47-bone);
   }
 
   .step-actions {

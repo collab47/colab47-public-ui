@@ -1,4 +1,21 @@
 <script lang="ts" module>
+  import type { IconName } from './Icon.svelte';
+
+  export interface HeroSlideHighlight {
+    icon: IconName;
+    highlight: string;
+    text: string;
+  }
+
+  export interface HeroSlideShowcaseCard {
+    id: string;
+    title: string;
+    icon: IconName;
+    image: string;
+    alt?: string;
+    href?: string;
+  }
+
   export interface HeroSlideStat {
     value: string;
     label: string;
@@ -9,10 +26,16 @@
     badge: string;
     titlePrimary: string;
     titleSecondary: string;
-    subtitle: string;
-    description: string;
-    stats: readonly [HeroSlideStat, HeroSlideStat, HeroSlideStat];
-    ctaPrompt: string;
+    highlights: readonly HeroSlideHighlight[];
+    showcaseCards: readonly HeroSlideShowcaseCard[];
+    stats: readonly HeroSlideStat[];
+    ctaLabel?: string;
+    ctaHref?: string;
+  }
+
+  export interface HeroCarouselConfig {
+    autoplayDuration?: number;
+    slides: readonly HeroCarouselSlide[];
   }
 </script>
 
@@ -60,7 +83,6 @@
   });
 
   $effect(() => {
-    // Re-register interval cleanly when autoplayDuration, pause state, slide count, or manual nav changes.
     void timerResetTick;
     if (!browser || slideCount <= 1 || isPaused || autoplayDuration <= 0) return;
 
@@ -137,74 +159,98 @@
 </script>
 
 <section
-  class="hero-shell relative w-full overflow-hidden bg-[#070312] text-white"
+  class="hero-shell relative w-full overflow-hidden bg-[#12032E] text-white"
   aria-label="Collab47 hero section"
   aria-roledescription="carousel"
 >
-  <!-- Flowing Neon Purple & Magenta Silk-Wave Ribbons (isolated GPU layer so slides never cause repaint flicker) -->
+  <!-- Cosmic Deep Purple & Glowing Neon-Magenta Sweeping Arcs Backdrop (matching landing-slider.jpeg) -->
   <div class="hero-backdrop pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
     <div class="hero-orb hero-orb-top"></div>
     <div class="hero-orb hero-orb-right"></div>
     <div class="hero-orb hero-orb-bottom"></div>
 
     <svg
-      class="absolute inset-0 h-full w-full opacity-85"
-      viewBox="0 0 1440 760"
+      class="absolute inset-0 h-full w-full"
+      viewBox="0 0 1440 860"
       preserveAspectRatio="xMidYMid slice"
       fill="none"
     >
       <defs>
-        <linearGradient id="silkWaveA" x1="25%" y1="0%" x2="88%" y2="100%">
-          <stop offset="0%" stop-color="#4C1D95" stop-opacity="0" />
-          <stop offset="35%" stop-color="#9333EA" stop-opacity="0.55" />
-          <stop offset="65%" stop-color="#D946EF" stop-opacity="0.72" />
-          <stop offset="100%" stop-color="#6D28D9" stop-opacity="0" />
+        <linearGradient id="neonRibbonMain" x1="100%" y1="15%" x2="25%" y2="85%">
+          <stop offset="0%" stop-color="#F0ABFC" stop-opacity="0.95" />
+          <stop offset="35%" stop-color="#D946EF" stop-opacity="0.72" />
+          <stop offset="70%" stop-color="#7C3AED" stop-opacity="0.35" />
+          <stop offset="100%" stop-color="#4C1D95" stop-opacity="0" />
         </linearGradient>
-        <linearGradient id="silkWaveB" x1="10%" y1="30%" x2="95%" y2="90%">
-          <stop offset="0%" stop-color="#6D28D9" stop-opacity="0" />
-          <stop offset="45%" stop-color="#A855F7" stop-opacity="0.48" />
-          <stop offset="75%" stop-color="#E879F9" stop-opacity="0.58" />
-          <stop offset="100%" stop-color="#3B0764" stop-opacity="0" />
+        <linearGradient id="neonRibbonEdge" x1="100%" y1="12%" x2="35%" y2="88%">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9" />
+          <stop offset="35%" stop-color="#F0ABFC" stop-opacity="0.85" />
+          <stop offset="75%" stop-color="#A855F7" stop-opacity="0.28" />
+          <stop offset="100%" stop-color="#7C3AED" stop-opacity="0" />
         </linearGradient>
-        <filter id="silkBlur" x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur stdDeviation="24" />
+        <linearGradient id="neonBottomWave" x1="0%" y1="100%" x2="100%" y2="65%">
+          <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.1" />
+          <stop offset="45%" stop-color="#D946EF" stop-opacity="0.82" />
+          <stop offset="78%" stop-color="#F5D0FE" stop-opacity="0.95" />
+          <stop offset="100%" stop-color="#A855F7" stop-opacity="0.4" />
+        </linearGradient>
+        <filter id="neonGlowHeavy" x="-25%" y="-25%" width="150%" height="150%">
+          <feGaussianBlur stdDeviation="22" />
+        </filter>
+        <filter id="neonGlowSoft" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="6" />
         </filter>
       </defs>
 
-      <!-- Sweeping diagonal silk wave ribbon -->
+      <!-- Sweeping Upper-Right Diagonal Magenta Light Ribbon -->
       <path
-        d="M 520 -60 C 660 220, 860 440, 1260 820 L 1460 820 C 1100 450, 880 210, 740 -60 Z"
-        fill="url(#silkWaveA)"
-        filter="url(#silkBlur)"
-      />
-      <!-- Soft horizontal-curved lower neon wave -->
-      <path
-        d="M -120 620 C 260 360, 740 310, 1340 780 L 1120 840 C 660 490, 260 520, -120 740 Z"
-        fill="url(#silkWaveB)"
-        filter="url(#silkBlur)"
-      />
-      <!-- Fine bright magenta silk highlight edge -->
-      <path
-        d="M 610 -40 C 740 230, 960 450, 1380 790"
-        stroke="#F0ABFC"
-        stroke-opacity="0.45"
-        stroke-width="2"
+        d="M 1490 110 C 1220 260, 1020 430, 810 660 L 940 720 C 1150 490, 1320 350, 1520 240 Z"
+        fill="url(#neonRibbonMain)"
+        filter="url(#neonGlowHeavy)"
       />
       <path
-        d="M -60 660 C 310 420, 740 390, 1260 770"
-        stroke="#C084FC"
-        stroke-opacity="0.35"
-        stroke-width="1.5"
+        d="M 1470 140 C 1220 285, 1030 455, 830 675"
+        stroke="url(#neonRibbonEdge)"
+        stroke-width="3.5"
+        filter="url(#neonGlowSoft)"
+      />
+      <path
+        d="M 1470 140 C 1220 285, 1030 455, 830 675"
+        stroke="#FAE8FF"
+        stroke-opacity="0.88"
+        stroke-width="1.6"
+      />
+
+      <!-- Secondary Lower-Right Glowing Sweeping Beam -->
+      <path
+        d="M 1480 410 C 1290 520, 1130 610, 960 715"
+        stroke="url(#neonRibbonEdge)"
+        stroke-width="3"
+        filter="url(#neonGlowSoft)"
+      />
+
+      <!-- Bottom Horizon Neon-Magenta Arc -->
+      <path
+        d="M -60 870 C 380 795, 960 760, 1500 845 L 1500 900 L -60 900 Z"
+        fill="url(#neonBottomWave)"
+        filter="url(#neonGlowHeavy)"
+      />
+      <path
+        d="M -40 858 C 410 795, 980 765, 1480 838"
+        stroke="#F5D0FE"
+        stroke-opacity="0.9"
+        stroke-width="2.5"
+        filter="url(#neonGlowSoft)"
       />
     </svg>
   </div>
 
-  <!-- Hero Carousel Slides (zero SSR-to-client remount, GPU-composited crossfade, persistent showcase visual) -->
+  <!-- Configurable Hero Slider Region -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div
-    class="relative z-10 w-full pb-8"
+    class="relative z-10 w-full"
     role="region"
-    aria-label="Featured Collab47 highlights"
+    aria-label="Featured Collab47 innovation showcase"
     onmouseenter={() => (isPaused = true)}
     onmouseleave={() => (isPaused = false)}
     onfocusin={() => (isPaused = true)}
@@ -215,23 +261,23 @@
     onkeydown={handleKeydown}
   >
     {#if slideCount > 1}
-      <div class="absolute top-1/2 left-2 z-20 hidden -translate-y-1/2 xl:left-4 xl:block">
+      <div class="absolute top-1/2 left-2 z-20 hidden -translate-y-1/2 xl:left-5 xl:block">
         <button
           type="button"
           onclick={showPrevSlide}
           aria-label="Previous slide"
-          class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-[#12082A]/70 text-purple-100 backdrop-blur-md transition hover:border-purple-400/60 hover:bg-[#7C3AED] hover:text-white"
+          class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-fuchsia-300/35 bg-[#1B0738]/75 text-purple-100 backdrop-blur-md transition hover:border-fuchsia-300 hover:bg-[#8B3DFF] hover:text-white"
         >
           <Icon name="chevron-left" size={18} />
         </button>
       </div>
 
-      <div class="absolute top-1/2 right-2 z-20 hidden -translate-y-1/2 xl:right-4 xl:block">
+      <div class="absolute top-1/2 right-2 z-20 hidden -translate-y-1/2 xl:right-5 xl:block">
         <button
           type="button"
           onclick={showNextSlide}
           aria-label="Next slide"
-          class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-[#12082A]/70 text-purple-100 backdrop-blur-md transition hover:border-purple-400/60 hover:bg-[#7C3AED] hover:text-white"
+          class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-fuchsia-300/35 bg-[#1B0738]/75 text-purple-100 backdrop-blur-md transition hover:border-fuchsia-300 hover:bg-[#8B3DFF] hover:text-white"
         >
           <Icon name="chevron-right" size={18} />
         </button>
@@ -239,195 +285,193 @@
     {/if}
 
     {#if slideCount > 0}
-      <div class="w-full py-12 sm:py-16 lg:py-20">
-        <div
-          class="c47-container grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12"
-        >
-          <!-- Left Column: Stacked Crossfading Slides (same CSS Grid cell = zero layout shift, zero flicker) -->
-          <div class="hero-slide-stack lg:col-span-7">
-            {#each slides as slide, idx (slide.id)}
-              {@const isActive = idx === activeIndex}
-              <div
-                class="hero-slide-item flex flex-col items-start text-left"
-                class:hero-slide-active={isActive}
-                aria-hidden={!isActive}
-                inert={!isActive}
-              >
+      <div class="mx-auto w-full max-w-5xl px-4 pt-7 pb-10 sm:px-6 sm:pt-10 sm:pb-12 lg:pt-12 lg:pb-14">
+        <div class="hero-slide-stack">
+          {#each slides as slide, idx (slide.id)}
+            {@const isActive = idx === activeIndex}
+            <div
+              class="hero-slide-item flex w-full flex-col items-center"
+              class:hero-slide-active={isActive}
+              aria-hidden={!isActive}
+              inert={!isActive}
+            >
+              <!-- Upper Content Column (Left-aligned block matching landing-slider.jpeg) -->
+              <div class="flex w-full max-w-2xl flex-col items-start text-left">
+                <!-- 1. Neon Magenta Glow Pill Badge -->
                 <span
-                  class="mb-5 inline-flex items-center gap-2 rounded-full border border-purple-400/30 bg-purple-500/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-purple-200"
+                  class="inline-flex items-center gap-2.5 rounded-full border-2 border-[#E879F9] bg-[#1F0742]/85 px-4 py-1.5 text-xs font-bold tracking-wide text-white shadow-[0_0_22px_rgba(232,121,249,0.6),inset_0_0_12px_rgba(217,70,239,0.3)] sm:px-5 sm:text-sm"
                 >
-                  <span class="relative flex h-2 w-2" aria-hidden="true">
-                    <span
-                      class="hero-ping absolute inline-flex h-full w-full rounded-full bg-fuchsia-400"
-                    ></span>
-                    <span class="relative inline-flex h-2 w-2 rounded-full bg-fuchsia-300"></span>
-                  </span>
-                  <span>{slide.badge || "Welcome to India's own Innovation Platform"}</span>
+                  <span
+                    class="h-2.5 w-2.5 shrink-0 rounded-full bg-[#F5A8FF] shadow-[0_0_10px_#F5A8FF]"
+                    aria-hidden="true"
+                  ></span>
+                  <span>{slide.badge}</span>
                 </span>
 
+                <!-- 2. Bold 2-Line Headline (White + Golden Yellow) -->
                 <svelte:element
                   this={idx === 0 ? 'h1' : 'h2'}
-                  class="text-4xl leading-[1.08] font-semibold tracking-tight text-white sm:text-5xl lg:text-[62px]"
+                  class="mt-5 text-[42px] leading-[1.06] font-extrabold tracking-tight sm:text-5xl lg:text-[64px]"
                 >
-                  <span class="block">{slide.titlePrimary}</span>
-                  <span class="hero-headline-shine block">{slide.titleSecondary}</span>
+                  <span class="block text-white">{slide.titlePrimary}</span>
+                  <span class="block text-[#FFD000]">{slide.titleSecondary}</span>
                 </svelte:element>
 
-                <p
-                  class="mt-5 max-w-xl text-base leading-relaxed font-medium text-purple-100/90 sm:text-lg"
-                >
-                  {slide.subtitle}
-                </p>
-                <p class="mt-2.5 max-w-xl text-sm leading-relaxed text-purple-200/70 sm:text-base">
-                  {slide.description}
-                </p>
+                <!-- 3. Three Icon Highlight Bullet Rows -->
+                {#if slide.highlights.length > 0}
+                  <ul class="mt-6 flex w-full flex-col gap-3.5 sm:gap-4">
+                    {#each slide.highlights as item, hIdx (hIdx)}
+                      <li class="flex items-start gap-3.5">
+                        <span
+                          class="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-purple-300/40 bg-[#3B1970]/65 text-white shadow-[0_0_16px_rgba(139,92,246,0.28)] sm:h-11 sm:w-11"
+                        >
+                          <Icon name={item.icon} size={20} />
+                        </span>
+                        <p class="text-[15px] leading-snug font-semibold text-white sm:text-lg">
+                          <span class="font-extrabold text-[#FFD000]">{item.highlight}</span>
+                          <span> {item.text}</span>
+                        </p>
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
 
-                <!-- Primary Glowing Purple Pill CTA + Inline Secondary Link -->
-                <div class="mt-7 flex flex-wrap items-center gap-5">
+                <!-- 4. Centered Glowing Purple Pill CTA -->
+                <div class="mt-7 flex w-full flex-wrap items-center justify-center gap-4">
                   {#if isAuthenticated && userName}
                     <a
                       href={continueHref}
                       tabindex={isActive ? 0 : -1}
-                      class="hero-btn-shine relative inline-flex min-h-12 items-center gap-3 overflow-hidden rounded-full bg-gradient-to-r from-[#7C3AED] via-[#8B5CF6] to-[#A855F7] px-7 py-2.5 text-sm font-semibold text-white no-underline shadow-[0_0_32px_rgba(139,92,246,0.55)] transition hover:scale-[1.02] hover:brightness-110 hover:no-underline sm:text-base"
+                      class="hero-btn-shine relative inline-flex min-h-13 items-center gap-3.5 overflow-hidden rounded-full bg-gradient-to-r from-[#8B3DFF] via-[#9C4DFF] to-[#A855F7] py-2 pr-7 pl-2.5 text-sm font-bold text-white no-underline shadow-[0_0_32px_rgba(168,85,247,0.68)] transition hover:scale-[1.02] hover:brightness-110 hover:no-underline sm:text-base"
                     >
-                      <Avatar name={userName} src={userAvatarUrl} size="sm" />
+                      <Avatar
+                        name={userName}
+                        src={userAvatarUrl}
+                        size="md"
+                        class="border-2 border-white/85"
+                      />
                       <span>{userName} — Continue</span>
-                      <Icon name="arrow-right" size={17} />
+                      <Icon name="arrow-right" size={18} />
                     </a>
                   {:else}
                     <a
-                      href="/signup"
+                      href={slide.ctaHref || '/signup'}
                       tabindex={isActive ? 0 : -1}
-                      class="hero-btn-shine relative inline-flex min-h-12 items-center gap-2.5 overflow-hidden rounded-full bg-gradient-to-r from-[#7C3AED] via-[#8B5CF6] to-[#A855F7] px-7 py-2.5 text-sm font-semibold text-white no-underline shadow-[0_0_32px_rgba(139,92,246,0.55)] transition hover:scale-[1.02] hover:brightness-110 hover:no-underline sm:text-base"
+                      class="hero-btn-shine relative inline-flex min-h-13 items-center gap-3 overflow-hidden rounded-full bg-gradient-to-r from-[#8B3DFF] via-[#9C4DFF] to-[#A855F7] px-8 py-3 text-sm font-bold text-white no-underline shadow-[0_0_32px_rgba(168,85,247,0.68)] transition hover:scale-[1.02] hover:brightness-110 hover:no-underline sm:text-base"
                     >
-                      <span>{signUpLabel} — It's Free</span>
-                      <Icon name="arrow-right" size={16} />
+                      <span>{slide.ctaLabel || `${signUpLabel} — It's Free`}</span>
+                      <Icon name="arrow-right" size={18} />
                     </a>
                     <a
                       href="/login"
                       tabindex={isActive ? 0 : -1}
-                      class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-purple-100/90 no-underline transition hover:text-white hover:no-underline sm:text-base"
+                      class="inline-flex min-h-11 items-center rounded-full border border-purple-300/35 bg-white/5 px-5 py-2 text-sm font-semibold text-purple-100 no-underline backdrop-blur-sm transition hover:border-purple-200/60 hover:bg-white/10 hover:text-white hover:no-underline"
                     >
                       <span>{signInLabel}</span>
                     </a>
                   {/if}
                 </div>
+              </div>
 
-                <!-- Bottom Hairline-Divided Stats Row -->
-                <div class="mt-10 flex flex-wrap items-center gap-6 sm:gap-8">
-                  {#each slide.stats as stat, i}
-                    <div class={i > 0 ? 'border-l border-white/15 pl-6 sm:pl-8' : ''}>
-                      <strong
-                        class="block text-2xl leading-none font-semibold tracking-tight tabular-nums text-white sm:text-3xl"
+              <!-- 5. Four Slanted Parallelogram Category Showcase Cards Row -->
+              {#if slide.showcaseCards.length > 0}
+                <div class="mt-8 w-full px-2 sm:mt-9 sm:px-3">
+                  <div class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+                    {#each slide.showcaseCards as card (card.id)}
+                      <div
+                        class="slider-slant-card group relative flex flex-col overflow-hidden rounded-[18px] border border-[#E879F9]/70 bg-[#1B0938] shadow-[0_10px_28px_rgba(124,58,237,0.38),0_0_16px_rgba(232,121,249,0.22)] transition duration-300 hover:-translate-y-1 hover:border-[#F5D0FE] hover:shadow-[0_14px_34px_rgba(217,70,239,0.5)]"
                       >
-                        {stat.value}
-                      </strong>
-                      <span class="mt-1.5 block text-xs font-medium text-purple-200/65">
-                        {stat.label}
-                      </span>
-                    </div>
-                  {/each}
+                        <!-- Slanted Top Photo Window (Inner Image Counter-Skewed Upright) -->
+                        <div class="relative h-28 w-full overflow-hidden bg-[#120628] sm:h-34 lg:h-38">
+                          <img
+                            src={card.image}
+                            alt={card.alt || card.title}
+                            loading={idx === 0 ? 'eager' : 'lazy'}
+                            class="slider-slant-unskew-img h-full w-full object-cover object-center transition duration-500 group-hover:scale-[1.28] select-none"
+                          />
+                          <div
+                            class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#1B0938] via-[#1B0938]/35 to-transparent"
+                          ></div>
+                        </div>
+
+                        <!-- Centered Overlapping Circular Icon Badge -->
+                        <div class="relative z-10 -mt-5 flex justify-center">
+                          <span
+                            class="slider-slant-unskew inline-flex h-10 w-10 items-center justify-center rounded-full border border-purple-200/70 bg-[#2C1357] text-white shadow-[0_4px_14px_rgba(0,0,0,0.5)]"
+                          >
+                            <Icon name={card.icon} size={18} />
+                          </span>
+                        </div>
+
+                        <!-- Bottom Dark Violet Label Footer -->
+                        <div class="flex flex-1 items-center justify-center bg-gradient-to-b from-[#230E45]/95 to-[#16072E] px-2.5 pt-2 pb-3.5 text-center">
+                          <span
+                            class="slider-slant-unskew block text-xs leading-tight font-bold text-white sm:text-[13px]"
+                          >
+                            {card.title}
+                          </span>
+                        </div>
+                      </div>
+                    {/each}
+                  </div>
                 </div>
-              </div>
-            {/each}
-          </div>
+              {/if}
 
-          <!-- Right Column: Persistent Rounded Neon-Lit Showcase Visual Card (never reloads or flashes across slides) -->
-          <div class="lg:col-span-5">
-            <div
-              class="group relative mx-auto aspect-[4/3] w-full max-w-[480px] overflow-hidden rounded-[24px] border border-purple-400/30 bg-[#12072B] shadow-[0_24px_80px_rgba(124,58,237,0.38)]"
-            >
-              <picture>
-                <source srcset="/images/carasoul-bg.webp" type="image/webp" />
-                <img
-                  src="/images/carasoul-bg.png"
-                  alt="Collab47 Innovation Workspace"
-                  width="1600"
-                  height="800"
-                  fetchpriority="high"
-                  loading="eager"
-                  decoding="sync"
-                  class="h-full w-full object-cover object-center transition duration-700 group-hover:scale-105 select-none"
-                />
-              </picture>
-              <div
-                class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090418]/85 via-transparent to-purple-900/15"
-              ></div>
-
-              <!-- Top-Left Live Status Chip + Smooth Slide Counter inside Showcase Frame -->
-              <div class="absolute top-4 right-4 left-4 flex items-center justify-between gap-2">
-                <span
-                  class="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#0A041C]/75 px-3 py-1 text-[11px] font-semibold text-purple-100 backdrop-blur-md"
-                >
-                  <span class="h-1.5 w-1.5 rounded-full bg-fuchsia-400"></span>
-                  <span>Viksit Bharat 2047</span>
-                </span>
-                <span
-                  class="rounded-full border border-purple-300/25 bg-[#0A041C]/75 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-purple-200 backdrop-blur-md"
-                >
-                  0{activeIndex + 1} / 0{slideCount}
-                </span>
+              <!-- 6. Slide Indicator / Pagination Dots -->
+              <div class="mt-6 flex items-center justify-center gap-2.5">
+                {#each slides as dotSlide, pageIndex (dotSlide.id)}
+                  <button
+                    type="button"
+                    onclick={() => goToSlide(pageIndex)}
+                    aria-label="Go to slide {pageIndex + 1}"
+                    aria-current={activeIndex === pageIndex ? 'true' : undefined}
+                    tabindex={isActive ? 0 : -1}
+                    class="h-2.5 cursor-pointer rounded-full transition-all duration-300 {activeIndex ===
+                    pageIndex
+                      ? 'w-8 bg-gradient-to-r from-[#D946EF] to-[#F0ABFC] shadow-[0_0_14px_rgba(232,121,249,0.95)]'
+                      : 'w-2.5 bg-white/35 hover:bg-white/65'}"
+                  ></button>
+                {/each}
               </div>
 
-              <!-- Bottom Glass Caption Strip with Smooth Stacked Crossfade -->
-              <div
-                class="absolute right-4 bottom-4 left-4 rounded-2xl border border-white/15 bg-[#0B051E]/80 px-4 py-3 backdrop-blur-md"
-              >
-                <div class="hero-caption-stack">
-                  {#each slides as slide, idx (slide.id)}
-                    <p
-                      class="hero-caption-item text-xs leading-relaxed font-medium text-purple-100/95"
-                      class:hero-caption-active={idx === activeIndex}
-                      aria-hidden={idx !== activeIndex}
-                    >
-                      {slide.ctaPrompt}
-                    </p>
-                  {/each}
+              <!-- 7. Bottom Glass 4-Column Stats Container -->
+              {#if slide.stats.length > 0}
+                <div
+                  class="mt-5 w-full rounded-[20px] border border-purple-300/35 bg-[#240B4B]/55 px-2 py-4 shadow-[0_12px_36px_rgba(15,4,36,0.5)] backdrop-blur-md sm:px-4 sm:py-5"
+                >
+                  <div class="grid grid-cols-2 gap-y-4 divide-white/20 sm:grid-cols-4 sm:divide-x">
+                    {#each slide.stats as stat, statIdx (statIdx)}
+                      <div class="flex flex-col items-center justify-center px-2 text-center">
+                        <strong
+                          class="block text-2xl leading-none font-extrabold tracking-tight tabular-nums text-[#FFD000] sm:text-3xl"
+                        >
+                          {stat.value}
+                        </strong>
+                        <span class="mt-1.5 block text-xs font-semibold text-white/95 sm:text-sm">
+                          {stat.label}
+                        </span>
+                      </div>
+                    {/each}
+                  </div>
                 </div>
-              </div>
+              {/if}
             </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Pagination Dots -->
-      {#if slideCount > 1}
-        <div class="mt-1 flex items-center justify-center gap-2.5">
-          {#each slides as slide, pageIndex (slide.id)}
-            <button
-              type="button"
-              onclick={() => goToSlide(pageIndex)}
-              aria-label="Go to slide {pageIndex + 1}"
-              aria-current={activeIndex === pageIndex ? 'true' : undefined}
-              class="h-2 cursor-pointer rounded-full transition-all duration-300 {activeIndex ===
-              pageIndex
-                ? 'w-8 bg-gradient-to-r from-[#A855F7] to-[#E879F9] shadow-[0_0_12px_rgba(192,132,252,0.85)]'
-                : 'w-2 bg-white/25 hover:bg-white/60'}"
-            ></button>
           {/each}
         </div>
-      {/if}
+      </div>
     {/if}
   </div>
 
-  <!-- Bottom Platform Tagline Bar -->
-  <div class="relative z-10 border-t border-purple-400/20 bg-[#0D0622]/95 backdrop-blur-md">
-    <div class="c47-container py-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-xs font-bold tracking-wider uppercase text-fuchsia-300">
-          Welcome to India's own Innovation Platform
-        </span>
-        <span class="text-xs font-medium text-purple-200/90">
-          First project free · Pay as you use afterwards
-        </span>
-      </div>
-      {#if dpdpNote}
-        <p id="dpdp" class="mt-2 text-center text-xs font-medium text-purple-100/85 lg:text-left">
+  <!-- Compact Bottom Platform Tagline & DPDP Bar -->
+  {#if dpdpNote}
+    <div class="relative z-10 border-t border-purple-400/20 bg-[#0D0622]/90 backdrop-blur-md">
+      <div class="c47-container py-3">
+        <p id="dpdp" class="text-center text-xs font-medium text-purple-100/80">
           {dpdpNote}
         </p>
-      {/if}
+      </div>
     </div>
-  </div>
+  {/if}
 </section>
 
 <style>
@@ -435,7 +479,6 @@
     contain: layout paint;
   }
 
-  /* Isolate silk-wave SVG blur onto its own compositor layer so slide transitions never trigger SVG repaints */
   .hero-backdrop {
     transform: translateZ(0);
     will-change: transform;
@@ -448,27 +491,40 @@
   }
 
   .hero-orb-top {
-    top: -180px;
-    left: 26%;
-    width: 620px;
+    top: -160px;
+    left: 20%;
+    width: 680px;
     height: 620px;
-    background: radial-gradient(circle, rgba(147, 51, 234, 0.36) 0%, rgba(147, 51, 234, 0) 70%);
+    background: radial-gradient(circle, rgba(139, 92, 246, 0.36) 0%, rgba(139, 92, 246, 0) 70%);
   }
 
   .hero-orb-right {
-    top: 10%;
-    right: -140px;
-    width: 580px;
-    height: 580px;
-    background: radial-gradient(circle, rgba(217, 70, 239, 0.34) 0%, rgba(217, 70, 239, 0) 68%);
+    top: 8%;
+    right: -120px;
+    width: 620px;
+    height: 620px;
+    background: radial-gradient(circle, rgba(217, 70, 239, 0.38) 0%, rgba(217, 70, 239, 0) 68%);
   }
 
   .hero-orb-bottom {
-    bottom: -220px;
-    left: 12%;
-    width: 720px;
+    bottom: -240px;
+    left: 15%;
+    width: 780px;
     height: 460px;
-    background: radial-gradient(circle, rgba(124, 58, 237, 0.32) 0%, rgba(124, 58, 237, 0) 72%);
+    background: radial-gradient(circle, rgba(192, 38, 211, 0.34) 0%, rgba(192, 38, 211, 0) 72%);
+  }
+
+  /* Slanted Parallelogram Cards matching landing-slider.jpeg */
+  .slider-slant-card {
+    transform: skewX(-8deg);
+  }
+
+  .slider-slant-unskew {
+    transform: skewX(8deg);
+  }
+
+  .slider-slant-unskew-img {
+    transform: skewX(8deg) scale(1.22);
   }
 
   /* Stacked GPU-composited slide transitions (zero layout shift, zero flicker) */
@@ -504,58 +560,6 @@
       visibility 0s linear 0s;
   }
 
-  .hero-caption-stack {
-    display: grid;
-    align-items: center;
-  }
-
-  .hero-caption-item {
-    grid-area: 1 / 1;
-    opacity: 0;
-    visibility: hidden;
-    backface-visibility: hidden;
-    transition:
-      opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
-      visibility 0s linear 480ms;
-  }
-
-  .hero-caption-item.hero-caption-active {
-    opacity: 1;
-    visibility: visible;
-    transition:
-      opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
-      visibility 0s linear 0s;
-  }
-
-  .hero-headline-shine {
-    background-image: linear-gradient(
-      110deg,
-      #ffffff 0%,
-      #e9d5ff 34%,
-      #ffffff 50%,
-      #d8b4fe 62%,
-      #ffffff 100%
-    );
-    background-size: 240% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
-  /* Run shine & button sweep animations only on the visible active slide to eliminate background repaints */
-  .hero-slide-active .hero-headline-shine {
-    animation: heroHeadlineShine 5s linear infinite;
-  }
-
-  @keyframes heroHeadlineShine {
-    0% {
-      background-position: 200% center;
-    }
-    100% {
-      background-position: -200% center;
-    }
-  }
-
   .hero-btn-shine::after {
     content: '';
     position: absolute;
@@ -584,38 +588,14 @@
     }
   }
 
-  .hero-ping {
-    will-change: transform, opacity;
-  }
-
-  .hero-slide-active .hero-ping {
-    animation: heroPing 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
-  }
-
-  @keyframes heroPing {
-    0% {
-      transform: scale(1);
-      opacity: 0.85;
-    }
-    75%,
-    100% {
-      transform: scale(2.4);
-      opacity: 0;
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .hero-slide-item,
-    .hero-slide-item.hero-slide-active,
-    .hero-caption-item,
-    .hero-caption-item.hero-caption-active {
+    .hero-slide-item.hero-slide-active {
       transition: none !important;
       transform: none !important;
     }
 
-    .hero-slide-active .hero-headline-shine,
-    .hero-slide-active .hero-btn-shine::after,
-    .hero-slide-active .hero-ping {
+    .hero-slide-active .hero-btn-shine::after {
       animation: none !important;
     }
   }
