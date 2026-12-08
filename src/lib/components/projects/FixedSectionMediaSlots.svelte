@@ -294,7 +294,7 @@
 
           {#if slot.item}
             <div class="flex flex-wrap items-center gap-1.5">
-              <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+              <span class="inline-flex items-center gap-1 rounded-full bg-[#EDE9FE] px-2 py-0.5 text-[10px] font-bold text-[#4C1D95]">
                 <Icon name="check-circle" size={11} />
                 <span>Uploaded</span>
               </span>
@@ -376,7 +376,7 @@
                 Drive discovery by sharing this {slot.kind === 'image' ? 'picture' : 'video'} directly to your Collab47 feed.
               </span>
               {#if slot.item.sharedToFeed}
-                <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-[#C4B5FD] bg-[#EDE9FE] px-3 py-1 text-[11px] font-bold text-[#4C1D95]">
                   <Icon name="check-circle" size={13} />
                   <span>{onShareToFeed ? 'Shared to My Feed' : 'Queued for My Feed'}</span>
                 </span>

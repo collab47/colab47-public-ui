@@ -238,7 +238,7 @@
                 <Icon
                   name="zap"
                   size={17}
-                  class={isQuickProjectPage ? 'text-[#6D28D9]' : 'text-emerald-600'}
+                  class={isQuickProjectPage ? 'text-[#6D28D9]' : 'text-slate-500'}
                 />
                 <span class="truncate">Quick Project</span>
               </a>

@@ -18,7 +18,7 @@
     bullets: string[];
     callout: string;
     keyOutput: string;
-    accent: 'emerald' | 'orange';
+    accent: 'primary' | 'secondary';
     icon: IconName;
   }
 
@@ -37,7 +37,7 @@
       ],
       callout: 'MUST HAVE = essential for solving the core need. MAY HAVE = desirable; adds value but is not essential.',
       keyOutput: 'Validated problem statement and prioritised requirements list.',
-      accent: 'emerald',
+      accent: 'primary',
       icon: 'target',
     },
     {
@@ -55,7 +55,7 @@
       ],
       callout: 'Two or three alternatives → weighted comparison → reasoned concept selection.',
       keyOutput: 'Selected concept, sketches and completed decision matrix.',
-      accent: 'orange',
+      accent: 'secondary',
       icon: 'lightbulb',
     },
     {
@@ -74,7 +74,7 @@
       callout:
         'MAKE: custom frame, bracket, shaft, housing, enclosure or mechanism. BUY: motor, gearbox, bearing, sensor, pump, valve, fastener, controller, cable, etc.',
       keyOutput: 'Calculations, component specifications, CAD drawings, BOM, make-or-buy list and applicable standards.',
-      accent: 'emerald',
+      accent: 'primary',
       icon: 'cog',
     },
     {
@@ -93,7 +93,7 @@
       callout:
         'Relevant standards may include BIS/IS, ISO, ASTM, API, ASME, IEC, IEEE or BS, depending on discipline and application.',
       keyOutput: 'Released manufacturing drawings, manufactured custom parts and procurement/manufacturing record.',
-      accent: 'orange',
+      accent: 'secondary',
       icon: 'factory',
     },
     {
@@ -112,7 +112,7 @@
       callout:
         'DESIGN → BUILD → TEST → LEARN → MODIFY → TEST AGAIN. Testing must remain within a safe, justified plan; record remaining limitations.',
       keyOutput: 'Integrated system, component/subsystem/full-system test records, documented changes and readiness statement.',
-      accent: 'emerald',
+      accent: 'primary',
       icon: 'wrench-screwdriver',
     },
     {
@@ -130,7 +130,7 @@
       ],
       callout: 'A showcase is a demonstration of evidence-backed performance—not simply a presentation of a prototype.',
       keyOutput: 'Documented full-system demonstration, performance summary, limitations and future development plan.',
-      accent: 'orange',
+      accent: 'secondary',
       icon: 'rocket',
     },
   ];
@@ -145,14 +145,14 @@
       <Icon name="arrow-left" size={14} />
       <span>Back to Dashboard</span>
     </a>
-    <span class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">
+    <span class="rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1 text-[11px] font-bold text-[#5B3DF5]">
       Advanced Project · Six-Stage Product Development Workflow
     </span>
   </div>
 
-  <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_14px_45px_rgba(15,23,42,0.08)]">
-    <!-- Dark Navy Header Banner matching project-post-instructions.jpeg -->
-    <div class="bg-[#16324A] px-6 py-6 text-white sm:px-8">
+  <div class="overflow-hidden rounded-3xl border border-[#DDD6FE] bg-white shadow-[0_14px_45px_rgba(91,61,245,0.08)]">
+    <!-- Collab47 Violet Header Banner -->
+    <div class="bg-gradient-to-r from-[#1E1B4B] via-[#4C1D95] to-[#6D28D9] px-6 py-6 text-white sm:px-8">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div class="mb-2">
@@ -178,26 +178,26 @@
 
     <div class="flex flex-col gap-5 p-5 sm:p-7">
       <!-- Core Principle Banner -->
-      <div class="rounded-2xl border border-amber-200 bg-amber-50/75 px-4 py-3">
-        <span class="block text-[10px] font-extrabold tracking-wider text-orange-700 uppercase">
+      <div class="rounded-2xl border border-[#DDD6FE] bg-[#F5F3FF] px-4 py-3">
+        <span class="block text-[10px] font-extrabold tracking-wider text-[#5B3DF5] uppercase">
           Core Principle
         </span>
-        <p class="mt-0.5 text-xs font-extrabold text-slate-900 sm:text-sm">
+        <p class="mt-0.5 text-xs font-extrabold text-[#1E1B4B] sm:text-sm">
           Start with a verified need. Keep the customer at the centre. Design, build, test and improve.
         </p>
       </div>
 
       <!-- The Six-Stage Workflow Strip -->
       <div>
-        <span class="block text-[11px] font-extrabold tracking-wider text-slate-700 uppercase">
+        <span class="block text-[11px] font-extrabold tracking-wider text-[#4C1D95] uppercase">
           The Six-Stage Workflow
         </span>
         <div class="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
           {#each stages as st (st.num)}
             <div
-              class="rounded-lg px-2.5 py-2 text-center text-[11px] font-extrabold text-white {st.accent === 'emerald'
-                ? 'bg-[#1D7A56]'
-                : 'bg-[#DE6B24]'}"
+              class="rounded-lg px-2.5 py-2 text-center text-[11px] font-extrabold text-white {st.accent === 'primary'
+                ? 'bg-[#5B3DF5]'
+                : 'bg-[#7C3AED]'}"
             >
               {st.shortTag}
             </div>
@@ -208,11 +208,11 @@
       <!-- 6 Detailed Stage Cards -->
       <div class="flex flex-col gap-4">
         {#each stages as stage (stage.num)}
-          <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+          <div class="overflow-hidden rounded-2xl border border-[#E8EAF6] bg-white shadow-2xs">
             <div
-              class="flex items-center gap-2.5 px-4 py-2.5 text-white {stage.accent === 'emerald'
-                ? 'bg-[#1D7A56]'
-                : 'bg-[#DE6B24]'}"
+              class="flex items-center gap-2.5 px-4 py-2.5 text-white {stage.accent === 'primary'
+                ? 'bg-gradient-to-r from-[#4F46E5] to-[#6D4AFF]'
+                : 'bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6]'}"
             >
               <Icon name={stage.icon} size={16} />
               <h2 class="text-xs font-extrabold tracking-wide uppercase sm:text-sm">
@@ -221,29 +221,29 @@
             </div>
 
             <div class="flex flex-col gap-2.5 p-4 sm:p-5">
-              <p class="text-sm font-extrabold text-slate-900">{stage.headline}</p>
+              <p class="text-sm font-extrabold text-[#1E1B4B]">{stage.headline}</p>
               <p class="text-xs leading-relaxed text-slate-600">{stage.intro}</p>
 
               <ul class="space-y-1 text-xs leading-relaxed text-slate-700">
                 {#each stage.bullets as bullet, idx (idx)}
                   <li class="flex items-start gap-2">
                     <span
-                      class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full {stage.accent === 'emerald'
-                        ? 'bg-[#1D7A56]'
-                        : 'bg-[#DE6B24]'}"
+                      class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full {stage.accent === 'primary'
+                        ? 'bg-[#5B3DF5]'
+                        : 'bg-[#8B5CF6]'}"
                     ></span>
                     <span>{bullet}</span>
                   </li>
                 {/each}
               </ul>
 
-              <p class="text-xs font-bold text-slate-900">{stage.callout}</p>
+              <p class="text-xs font-bold text-[#1E1B4B]">{stage.callout}</p>
 
-              <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3.5 py-2">
-                <span class="block text-[10px] font-extrabold tracking-wider text-emerald-700 uppercase">
+              <div class="rounded-xl border border-[#DDD6FE] bg-[#FAF9FF] px-3.5 py-2">
+                <span class="block text-[10px] font-extrabold tracking-wider text-[#5B3DF5] uppercase">
                   Key Output
                 </span>
-                <p class="text-xs font-bold text-slate-900">{stage.keyOutput}</p>
+                <p class="text-xs font-bold text-[#1E1B4B]">{stage.keyOutput}</p>
               </div>
             </div>
           </div>
@@ -289,34 +289,34 @@
         </div>
       </div>
 
-      <!-- OBE, NBA & International Methodologies Footer Block matching project-post-instructions.jpeg -->
-      <div class="rounded-2xl bg-[#16324A] p-5 text-white">
-        <h3 class="text-xs font-extrabold tracking-wider text-amber-300 uppercase">
+      <!-- OBE, NBA & International Methodologies Footer Block -->
+      <div class="rounded-2xl bg-gradient-to-r from-[#1E1B4B] via-[#3B0764] to-[#4C1D95] p-5 text-white">
+        <h3 class="text-xs font-extrabold tracking-wider text-[#DDD6FE] uppercase">
           Outcome-Based Education (OBE), NBA &amp; International Methodologies
         </h3>
-        <p class="mt-2 text-xs leading-relaxed text-slate-200">
+        <p class="mt-2 text-xs leading-relaxed text-purple-100/90">
           This workflow supports the broad intent of Outcome-Based Education (OBE): students demonstrate the ability to apply knowledge and professional skills to a meaningful engineering task. The approach aligns with the outcome-based accreditation philosophy of the National Board of Accreditation (NBA), India, and international engineering methodologies.
         </p>
         <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div>
-            <span class="block text-[10px] font-extrabold tracking-wider text-emerald-300 uppercase">
+            <span class="block text-[10px] font-extrabold tracking-wider text-[#C4B5FD] uppercase">
               Project Evidence to Retain
             </span>
-            <ul class="mt-1 space-y-0.5 text-[11px] text-slate-200">
+            <ul class="mt-1 space-y-0.5 text-[11px] text-purple-100/90">
               <li>• Customer interviews/surveys &amp; problem statement</li>
               <li>• Must-Have/May-Have requirements &amp; weighted decision matrix</li>
               <li>• Calculations, CAD drawings, BOM &amp; applicable standards</li>
               <li>• Manufacturing records, test results &amp; final demonstration</li>
             </ul>
           </div>
-          <div class="flex flex-col justify-end text-[11px] text-slate-300">
+          <div class="flex flex-col justify-end text-[11px] text-purple-200">
             <span class="font-bold text-white">NBA Reference</span>
             <span>National Board of Accreditation (NBA), India — Accreditation Information</span>
             <a
               href="https://www.nbaind.org/accreditation/"
               target="_blank"
               rel="noopener noreferrer"
-              class="mt-0.5 font-semibold text-emerald-300 underline hover:text-emerald-200"
+              class="mt-0.5 font-semibold text-[#DDD6FE] underline hover:text-white"
             >
               https://www.nbaind.org/accreditation/
             </a>

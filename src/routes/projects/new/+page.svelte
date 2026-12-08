@@ -104,7 +104,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
             <strong class="text-sm font-extrabold text-slate-900">Quick Project</strong>
-            <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+            <span class="rounded-full bg-[#EDE9FE] px-2 py-0.5 text-[10px] font-bold text-[#6D28D9]">
               4 Free · 1-Page Form
             </span>
           </div>
@@ -172,13 +172,13 @@
         <div
           class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-xs font-semibold {quota.freeProjectsRemaining > 0
             ? 'border-[#DDD6FE] bg-[#F5F3FF] text-[#2E1065]'
-            : 'border-emerald-200 bg-emerald-50/70 text-emerald-800'}"
+            : 'border-[#C4B5FD] bg-[#EDE9FE] text-[#3B0764]'}"
         >
           <div class="flex items-center gap-2">
             <Icon
               name={quota.freeProjectsRemaining > 0 ? 'sparkles' : 'check-circle'}
               size={15}
-              class={quota.freeProjectsRemaining > 0 ? 'text-[#7C3AED]' : 'text-emerald-600'}
+              class="text-[#6D28D9]"
             />
             {#if quota.freeProjectsRemaining > 0}
               <span>
@@ -194,9 +194,7 @@
           </div>
           <a
             href="/membership"
-            class="font-bold underline-offset-2 hover:underline {quota.freeProjectsRemaining > 0
-              ? 'text-[#6D4AFF]'
-              : 'text-emerald-700'}"
+            class="font-bold text-[#5B3DF5] underline-offset-2 hover:underline"
           >
             Usage &amp; Receipts
           </a>

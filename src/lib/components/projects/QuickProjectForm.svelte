@@ -448,11 +448,11 @@
   </div>
 {:else}
   <div class="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
-    <!-- Top Header Bar matching Quick-project.jpeg -->
-    <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_12px_36px_rgba(15,23,42,0.06)]">
-      <div class="flex flex-wrap items-center justify-between gap-3 bg-[#16324A] px-5 py-3.5 text-white sm:px-7">
+    <!-- Top Header Bar in Collab47 Violet -->
+    <div class="overflow-hidden rounded-3xl border border-[#DDD6FE] bg-white shadow-[0_12px_36px_rgba(91,61,245,0.08)]">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#1E1B4B] via-[#4C1D95] to-[#6D28D9] px-5 py-3.5 text-white sm:px-7">
         <Wordmark size="sm" tone="light" href={dashboardHref} />
-        <span class="text-[11px] font-extrabold tracking-wider text-emerald-300 uppercase">
+        <span class="text-[11px] font-extrabold tracking-wider text-[#DDD6FE] uppercase">
           Student Portfolio · Quick Project
         </span>
       </div>
@@ -460,7 +460,7 @@
       <div class="flex flex-col gap-5 p-5 sm:p-7">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 class="text-2xl font-extrabold tracking-tight text-[#16324A] sm:text-3xl">
+            <h1 class="text-2xl font-extrabold tracking-tight text-[#1E1B4B] sm:text-3xl">
               {mode === 'create' ? 'Create a Quick Project' : 'Edit Quick Project'}
             </h1>
             <p class="mt-1 text-xs font-medium text-slate-600 sm:text-sm">
@@ -469,15 +469,15 @@
           </div>
           <a
             href="/projects"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 no-underline hover:border-[#6D4AFF] hover:text-[#6D4AFF]"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6FE] bg-white px-3 py-2 text-xs font-bold text-[#1E1B4B] no-underline hover:border-[#6D4AFF] hover:text-[#6D4AFF]"
           >
             <Icon name="arrow-left" size={14} />
             <span>My Projects</span>
           </a>
         </div>
 
-        <div class="rounded-2xl border border-emerald-200 bg-emerald-50/75 px-4 py-3">
-          <span class="block text-[11px] font-extrabold tracking-wider text-emerald-800 uppercase">
+        <div class="rounded-2xl border border-[#DDD6FE] bg-[#F5F3FF] px-4 py-3">
+          <span class="block text-[11px] font-extrabold tracking-wider text-[#5B3DF5] uppercase">
             Quick Project
           </span>
           <p class="mt-0.5 text-xs font-medium text-slate-700">
@@ -499,17 +499,17 @@
             <div class="flex flex-col gap-1">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5">
-                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#16324A] text-xs font-extrabold text-white">
+                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
                     1
                   </span>
                   <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
                     <Icon name="file-text" size={15} />
                   </span>
-                  <label for="qp-title" class="text-sm font-extrabold text-[#16324A] uppercase">
+                  <label for="qp-title" class="text-sm font-extrabold text-[#1E1B4B] uppercase">
                     Project Title
                   </label>
                 </div>
-                <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 uppercase">
+                <span class="rounded-full border border-rose-300 bg-rose-50 px-2.5 py-0.5 text-[10px] font-extrabold text-rose-600 uppercase">
                   Required
                 </span>
               </div>
@@ -537,13 +537,13 @@
             <div class="flex flex-col gap-1">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5">
-                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#16324A] text-xs font-extrabold text-white">
+                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
                     2
                   </span>
                   <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
                     <Icon name="users" size={15} />
                   </span>
-                  <span class="text-sm font-extrabold text-[#16324A] uppercase">Team</span>
+                  <span class="text-sm font-extrabold text-[#1E1B4B] uppercase">Team</span>
                 </div>
                 <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-600 uppercase">
                   Optional
@@ -585,7 +585,7 @@
                   type="button"
                   disabled={!memberNameDraft.trim()}
                   onclick={addTeamMember}
-                  class="shrink-0 cursor-pointer rounded-xl border border-[#16324A] bg-white px-3.5 py-2 text-xs font-extrabold text-[#16324A] transition hover:bg-[#16324A] hover:text-white disabled:opacity-45"
+                  class="shrink-0 cursor-pointer rounded-xl border border-[#5B3DF5] bg-white px-3.5 py-2 text-xs font-extrabold text-[#5B3DF5] transition hover:bg-[#5B3DF5] hover:text-white disabled:opacity-45"
                 >
                   + Add member
                 </button>
@@ -616,17 +616,17 @@
             <div class="flex flex-col gap-1">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5">
-                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#16324A] text-xs font-extrabold text-white">
+                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
                     3
                   </span>
                   <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
                     <Icon name="layers" size={15} />
                   </span>
-                  <label for="qp-domain" class="text-sm font-extrabold text-[#16324A] uppercase">
+                  <label for="qp-domain" class="text-sm font-extrabold text-[#1E1B4B] uppercase">
                     Domain
                   </label>
                 </div>
-                <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 uppercase">
+                <span class="rounded-full border border-rose-300 bg-rose-50 px-2.5 py-0.5 text-[10px] font-extrabold text-rose-600 uppercase">
                   Required
                 </span>
               </div>
@@ -651,17 +651,17 @@
             <div class="flex flex-col gap-1">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5">
-                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#16324A] text-xs font-extrabold text-white">
+                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
                     4
                   </span>
                   <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
                     <Icon name="target" size={15} />
                   </span>
-                  <label for="qp-problem" class="text-sm font-extrabold text-[#16324A] uppercase">
+                  <label for="qp-problem" class="text-sm font-extrabold text-[#1E1B4B] uppercase">
                     What Problem Does It Solve?
                   </label>
                 </div>
-                <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 uppercase">
+                <span class="rounded-full border border-rose-300 bg-rose-50 px-2.5 py-0.5 text-[10px] font-extrabold text-rose-600 uppercase">
                   Required
                 </span>
               </div>
@@ -689,17 +689,17 @@
             <div class="flex flex-col gap-1">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5">
-                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#16324A] text-xs font-extrabold text-white">
+                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
                     5
                   </span>
                   <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
                     <Icon name="lightbulb" size={15} />
                   </span>
-                  <label for="qp-solution" class="text-sm font-extrabold text-[#16324A] uppercase">
+                  <label for="qp-solution" class="text-sm font-extrabold text-[#1E1B4B] uppercase">
                     What Is the Solution?
                   </label>
                 </div>
-                <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 uppercase">
+                <span class="rounded-full border border-rose-300 bg-rose-50 px-2.5 py-0.5 text-[10px] font-extrabold text-rose-600 uppercase">
                   Required
                 </span>
               </div>
@@ -727,15 +727,15 @@
             <div class="flex flex-col gap-1">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5">
-                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#16324A] text-xs font-extrabold text-white">
+                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
                     6
                   </span>
                   <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
                     <Icon name="image" size={15} />
                   </span>
-                  <span class="text-sm font-extrabold text-[#16324A] uppercase">Upload Evidence</span>
+                  <span class="text-sm font-extrabold text-[#1E1B4B] uppercase">Upload Evidence</span>
                 </div>
-                <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 uppercase">
+                <span class="rounded-full border border-rose-300 bg-rose-50 px-2.5 py-0.5 text-[10px] font-extrabold text-rose-600 uppercase">
                   Required
                 </span>
               </div>
@@ -760,15 +760,15 @@
             <div class="flex flex-col gap-1">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5">
-                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#16324A] text-xs font-extrabold text-white">
+                  <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#5B3DF5] text-xs font-extrabold text-white">
                     7
                   </span>
                   <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#5B3DF5]">
                     <Icon name="shield-check" size={15} />
                   </span>
-                  <span class="text-sm font-extrabold text-[#16324A] uppercase">Declaration</span>
+                  <span class="text-sm font-extrabold text-[#1E1B4B] uppercase">Declaration</span>
                 </div>
-                <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 uppercase">
+                <span class="rounded-full border border-rose-300 bg-rose-50 px-2.5 py-0.5 text-[10px] font-extrabold text-rose-600 uppercase">
                   Required
                 </span>
               </div>
@@ -792,7 +792,7 @@
           <div class="flex flex-col gap-4 bg-[#FAF9FF]/50 p-4 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-2">
-                <span class="text-xs font-extrabold text-[#16324A]">Portfolio Visibility:</span>
+                <span class="text-xs font-extrabold text-[#1E1B4B]">Portfolio Visibility:</span>
                 <button
                   type="button"
                   onclick={() => (visibility = 'public')}
@@ -826,7 +826,7 @@
               type="button"
               disabled={isSaving}
               onclick={() => void saveQuickProject({ asDraft: false })}
-              class="flex w-full cursor-pointer items-center justify-between rounded-2xl bg-[#16324A] px-6 py-4 text-sm font-extrabold tracking-wide text-white uppercase shadow-md transition hover:bg-[#1E4363] disabled:opacity-60"
+              class="flex w-full cursor-pointer items-center justify-between rounded-2xl bg-gradient-to-r from-[#4F46E5] via-[#6D4AFF] to-[#7C3AED] px-6 py-4 text-sm font-extrabold tracking-wide text-white uppercase shadow-md transition hover:brightness-105 disabled:opacity-60"
             >
               <span>{isSaving ? 'Creating Portfolio...' : 'Create Portfolio'}</span>
               <span class="inline-flex items-center gap-1.5">
@@ -840,7 +840,7 @@
         <!-- 8. After Portfolio Creation Actions matching Quick-project.jpeg -->
         <div class="flex flex-col gap-3 pt-2">
           <div>
-            <h2 class="text-sm font-extrabold tracking-wide text-[#16324A] uppercase">
+            <h2 class="text-sm font-extrabold tracking-wide text-[#1E1B4B] uppercase">
               8. After Portfolio Creation
             </h2>
             <p class="mt-0.5 text-xs text-slate-600">
@@ -849,9 +849,9 @@
           </div>
 
           {#if portfolioCreated && savedShortId}
-            <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#C4B5FD] bg-[#F5F3FF] px-4 py-3 text-xs">
               <div class="min-w-0">
-                <strong class="block font-extrabold text-emerald-950">Standalone Portfolio Ready</strong>
+                <strong class="block font-extrabold text-[#1E1B4B]">Standalone Portfolio Ready</strong>
                 <a
                   href={`/portfolio/${savedShortId}`}
                   class="truncate font-bold text-[#5B3DF5] hover:underline"
@@ -876,7 +876,7 @@
               onclick={() => void saveQuickProject({ asDraft: true, overrideVisibility: 'private' })}
               class="flex cursor-pointer flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-[#5B3DF5]"
             >
-              <strong class="text-xs font-extrabold text-[#16324A]">Save Draft</strong>
+              <strong class="text-xs font-extrabold text-[#1E1B4B]">Save Draft</strong>
               <span class="text-[11px] text-slate-500">Keep private in your profile</span>
             </button>
 
@@ -892,7 +892,7 @@
               }}
               class="flex cursor-pointer flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-[#5B3DF5]"
             >
-              <strong class="text-xs font-extrabold text-[#16324A]">Share with Team</strong>
+              <strong class="text-xs font-extrabold text-[#1E1B4B]">Share with Team</strong>
               <span class="text-[11px] text-slate-500">Copy standalone portfolio link for team members</span>
             </button>
 
@@ -902,7 +902,7 @@
               onclick={() => void handlePublishWholeProjectToFeed()}
               class="flex cursor-pointer flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-[#5B3DF5] disabled:opacity-65"
             >
-              <strong class="text-xs font-extrabold text-[#16324A]">
+              <strong class="text-xs font-extrabold text-[#1E1B4B]">
                 {publishedToFeed ? 'Published to Feed' : isPublishingToFeed ? 'Publishing...' : 'Publish to Feed'}
               </strong>
               <span class="text-[11px] text-slate-500">Share with the Collab47 community (no hashtags)</span>
@@ -931,8 +931,8 @@
             />
           {/if}
 
-          <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-slate-700">
-            <strong class="text-emerald-800">Publishing to Feed:</strong> Creates one clean Feed post with the project details and uploaded media, linked to the complete portfolio entry.
+          <div class="rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] px-4 py-2.5 text-xs text-slate-700">
+            <strong class="text-[#5B3DF5]">Publishing to Feed:</strong> Creates one clean Feed post with the project details and uploaded media, linked to the complete portfolio entry.
           </div>
           <p class="text-[11px] text-slate-500">
             <strong>Required fields:</strong> Project Title, Domain, Problem, Solution, Picture 1 and Declaration. Team, Picture 2 and Video are optional.

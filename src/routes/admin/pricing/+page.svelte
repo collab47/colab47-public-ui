@@ -172,7 +172,7 @@
 <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
-      <Badge tone="saffron">Super Admin Panel</Badge>
+      <Badge tone="violet">Super Admin Panel</Badge>
       <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-[#1E1B4B] sm:text-3xl">
         Configurable Country &amp; Annual Pack Pricing
       </h1>
@@ -233,7 +233,7 @@
                   <td class="py-2.5 pr-3 font-bold text-[#5B3DF5]">
                     {cfg.currencySymbol}{cfg.standardPriceDisplay}
                     {#if cfg.countryCode === 'IN' && cfg.inclusiveEnabled && cfg.inclusivePriceDisplay !== null}
-                      <span class="block text-[10px] font-semibold text-emerald-700">
+                      <span class="block text-[10px] font-semibold text-[#6D28D9]">
                         Incl: {cfg.currencySymbol}{cfg.inclusivePriceDisplay}
                       </span>
                     {/if}
@@ -243,7 +243,7 @@
                   </td>
                   <td class="py-2.5">
                     <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {cfg.isLaunchEnabled
-                      ? 'bg-emerald-100 text-emerald-800'
+                      ? 'bg-[#EDE9FE] text-[#4C1D95]'
                       : 'bg-slate-100 text-slate-600'}">
                       {cfg.isLaunchEnabled ? 'Launched' : 'Draft'}
                     </span>
@@ -343,9 +343,9 @@
               <input type="number" step="0.01" min="0" bind:value={standardPriceDisplay} class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" />
             </label>
             {#if isIndiaRow}
-              <label class="flex flex-col gap-1 text-xs font-bold text-emerald-800">
+              <label class="flex flex-col gap-1 text-xs font-bold text-[#4C1D95]">
                 <span>India Inclusive Price ({currencySymbol})</span>
-                <input type="number" step="0.01" min="0" bind:value={inclusivePriceDisplay} disabled={!inclusiveEnabled} class="rounded-xl border border-emerald-200 px-3 py-2 text-xs font-bold disabled:opacity-50" />
+                <input type="number" step="0.01" min="0" bind:value={inclusivePriceDisplay} disabled={!inclusiveEnabled} class="rounded-xl border border-[#C4B5FD] px-3 py-2 text-xs font-bold disabled:opacity-50" />
               </label>
             {:else}
               <div class="flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
@@ -355,8 +355,8 @@
           </div>
 
           {#if isIndiaRow}
-            <label class="flex items-center gap-2 text-xs font-semibold text-emerald-900">
-              <input type="checkbox" bind:checked={inclusiveEnabled} class="h-4 w-4 accent-emerald-600" />
+            <label class="flex items-center gap-2 text-xs font-semibold text-[#1E1B4B]">
+              <input type="checkbox" bind:checked={inclusiveEnabled} class="h-4 w-4 accent-[#6D28D9]" />
               <span>Enable ₹100 off Inclusive tier (self-declared, no proof required)</span>
             </label>
           {/if}

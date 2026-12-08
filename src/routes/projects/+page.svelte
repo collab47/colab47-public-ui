@@ -68,7 +68,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <a
           href="/projects/new?type=quick"
-          class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 no-underline transition hover:bg-emerald-100 hover:no-underline"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] px-3.5 py-2 text-xs font-bold text-[#5B3DF5] no-underline transition hover:bg-[#EDE9FE] hover:no-underline"
         >
           <Icon name="zap" size={14} />
           <span>Quick Project</span>
@@ -174,12 +174,12 @@
                       {project.authorName}
                     </strong>
                     <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold {project.projectFormat === 'quick'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-[#EDE9FE] text-[#6D28D9]'}">
+                      ? 'bg-[#F5F3FF] text-[#6D28D9] ring-1 ring-[#DDD6FE]'
+                      : 'bg-[#EDE9FE] text-[#4C1D95]'}">
                       {project.projectFormat === 'quick' ? 'Quick' : 'Advanced'}
                     </span>
                     {#if project.verificationStatus === 'verified'}
-                      <span class="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      <span class="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#5B3DF5] px-2 py-0.5 text-[10px] font-bold text-white">
                         <Icon name="shield-check" size={10} />
                         <span>Verified</span>
                       </span>

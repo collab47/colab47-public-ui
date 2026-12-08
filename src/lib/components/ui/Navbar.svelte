@@ -174,7 +174,7 @@
                 onclick={() => (createMenuOpen = false)}
                 class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 no-underline transition hover:bg-[#F5F3FF] hover:text-[#6D28D9] hover:no-underline"
               >
-                <Icon name="zap" size={15} class="text-emerald-600" />
+                <Icon name="zap" size={15} class="text-[#7C3AED]" />
                 <span>Quick Project</span>
               </a>
               <a

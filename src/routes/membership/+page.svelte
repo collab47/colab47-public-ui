@@ -67,7 +67,7 @@
     <div class="mx-auto flex max-w-4xl flex-col gap-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <Badge tone="saffron">Project Quotas &amp; Payment Receipts</Badge>
+          <Badge tone="violet">Project Quotas &amp; Payment Receipts</Badge>
           <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-[#1E1B4B]">
             {$t.membership.billingTitle}
           </h1>
@@ -100,9 +100,9 @@
                     {quickQuota.freeProjectsUsed} / {quickQuota.freeProjectLimit}
                   </strong>
                 </div>
-                <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
-                  <span class="text-xs font-semibold text-emerald-700">Annual Pack Credits</span>
-                  <strong class="mt-1 block text-xl font-extrabold text-emerald-800">
+                <div class="rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] p-3">
+                  <span class="text-xs font-semibold text-[#6D28D9]">Annual Pack Credits</span>
+                  <strong class="mt-1 block text-xl font-extrabold text-[#4C1D95]">
                     {quickQuota.availablePaidSlots}
                   </strong>
                 </div>
@@ -219,7 +219,7 @@
                 <div class="flex flex-col gap-0.5">
                   <div class="flex flex-wrap items-center gap-2">
                     <strong class="text-slate-900">{tx.receiptNumber}</strong>
-                    <Badge tone={tx.status === 'captured' ? 'moss' : tx.status === 'failed' ? 'ember' : 'saffron'}>
+                    <Badge tone={tx.status === 'captured' ? 'violet' : tx.status === 'failed' ? 'ember' : 'neutral'}>
                       {tx.status}
                     </Badge>
                     {#if tx.projectFormat}
@@ -228,7 +228,7 @@
                       </Badge>
                     {/if}
                     {#if tx.pricingTier === 'inclusive'}
-                      <Badge tone="moss">Inclusive</Badge>
+                      <Badge tone="violet">Inclusive</Badge>
                     {/if}
                     {#if tx.paymentMethod}
                       <Badge tone="neutral">{tx.paymentMethod.replace('_', ' ').toUpperCase()}</Badge>

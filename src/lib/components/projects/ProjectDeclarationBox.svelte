@@ -108,8 +108,8 @@
 
 <div class="flex flex-col gap-3">
   {#if versionMismatch}
-    <div class="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
-      <Icon name="alert-triangle" size={15} class="mt-0.5 shrink-0 text-amber-600" />
+    <div class="flex items-start gap-2 rounded-xl border border-[#C4B5FD] bg-[#F5F3FF] px-3.5 py-2.5 text-xs font-semibold text-[#3B0764]">
+      <Icon name="alert-triangle" size={15} class="mt-0.5 shrink-0 text-[#6D28D9]" />
       <span>
         The project declaration was updated to version <strong>{declaration.version}</strong>. Please scroll to the bottom and agree to the current version before submitting.
       </span>
@@ -118,12 +118,12 @@
 
   <!-- Scrollable Declaration Container (Enables Agreement ONLY After Scrolling to End) -->
   <div class="overflow-hidden rounded-xl border border-[#C4B5FD] bg-white shadow-2xs">
-    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-900/15 bg-[#0F4C3A] px-4 py-2.5 text-white">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 bg-gradient-to-r from-[#1E1B4B] via-[#4C1D95] to-[#6D28D9] px-4 py-2.5 text-white">
       <div class="min-w-0">
         <p class="text-[11px] font-extrabold tracking-wide uppercase">
           MY WORK. MY CONTRIBUTION. MY RESPONSIBILITY.
         </p>
-        <p class="text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+        <p class="text-[10px] font-bold tracking-wider text-[#DDD6FE] uppercase">
           PROJECT INTEGRITY &amp; AUTHENTICITY DECLARATION
         </p>
       </div>
@@ -131,16 +131,16 @@
         <span class="rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-white">
           v{declaration.version}
         </span>
-        <span class="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold tabular-nums text-emerald-100">
+        <span class="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold tabular-nums text-[#EDE9FE]">
           {canAgree ? '100%' : `${scrollPercent}%`} read
         </span>
       </div>
     </div>
 
     <!-- Scroll Progress Bar -->
-    <div class="h-1 w-full bg-slate-100">
+    <div class="h-1 w-full bg-[#EDE9FE]">
       <div
-        class="h-full transition-all duration-150 {canAgree ? 'bg-emerald-500' : 'bg-[#6D4AFF]'}"
+        class="h-full transition-all duration-150 {canAgree ? 'bg-[#5B3DF5]' : 'bg-[#8B5CF6]'}"
         style="width: {canAgree ? 100 : scrollPercent}%;"
       ></div>
     </div>
@@ -158,7 +158,7 @@
         {#each parsedBlocks as block, bIdx (bIdx)}
           <div class="rounded-xl border border-[#E8EAF6] bg-white p-3">
             {#if block.heading}
-              <h4 class="mb-1.5 text-[11px] font-extrabold tracking-wide text-[#0F4C3A] uppercase">
+              <h4 class="mb-1.5 text-[11px] font-extrabold tracking-wide text-[#4C1D95] uppercase">
                 {block.heading}
               </h4>
             {/if}
@@ -166,7 +166,7 @@
               {#each block.lines as line, lIdx (lIdx)}
                 {#if line.startsWith('•')}
                   <p class="flex items-start gap-2">
-                    <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500"></span>
+                    <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#7C3AED]"></span>
                     <span>{line.replace(/^•\s*/, '')}</span>
                   </p>
                 {:else}
@@ -185,13 +185,13 @@
 
     <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[#E8EAF6] bg-white px-4 py-2 text-[11px]">
       {#if canAgree}
-        <span class="inline-flex items-center gap-1.5 font-bold text-emerald-700">
-          <Icon name="check-circle" size={14} class="text-emerald-600" />
+        <span class="inline-flex items-center gap-1.5 font-bold text-[#5B3DF5]">
+          <Icon name="check-circle" size={14} class="text-[#6D28D9]" />
           <span>Full declaration reviewed — you may now agree below.</span>
         </span>
       {:else}
-        <span class="inline-flex items-center gap-1.5 font-semibold text-amber-700">
-          <Icon name="info" size={14} class="text-amber-600" />
+        <span class="inline-flex items-center gap-1.5 font-semibold text-[#6D28D9]">
+          <Icon name="info" size={14} class="text-[#7C3AED]" />
           <span>Scroll to the end of the declaration box to enable the agree button.</span>
         </span>
       {/if}
@@ -203,7 +203,7 @@
     <label
       class="inline-flex flex-1 items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition {canAgree
         ? accepted
-          ? 'cursor-pointer border-emerald-400 bg-emerald-50/70 text-emerald-950'
+          ? 'cursor-pointer border-[#6D4AFF] bg-[#F5F3FF] text-[#1E1B4B]'
           : 'cursor-pointer border-[#C4B5FD] bg-white text-[#1E1B4B] hover:border-[#6D4AFF]'
         : 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400'}"
     >
@@ -223,7 +223,7 @@
       onclick={() => onAcceptedChange(!accepted, declaration.version)}
       class="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-extrabold transition {canAgree
         ? accepted
-          ? 'cursor-pointer bg-emerald-600 text-white hover:bg-emerald-700'
+          ? 'cursor-pointer bg-[#4C1D95] text-white hover:bg-[#3B0764]'
           : 'cursor-pointer bg-[#5B3DF5] text-white hover:bg-[#4F46E5]'
         : 'cursor-not-allowed bg-slate-200 text-slate-400'}"
     >

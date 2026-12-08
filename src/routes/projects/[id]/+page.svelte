@@ -259,12 +259,12 @@
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
             <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold {project.projectFormat === 'quick'
-              ? 'bg-emerald-100 text-emerald-800'
-              : 'bg-[#EDE9FE] text-[#5B3DF5]'}">
+              ? 'bg-[#F5F3FF] text-[#6D28D9] ring-1 ring-[#DDD6FE]'
+              : 'bg-[#EDE9FE] text-[#4C1D95]'}">
               {project.projectFormat === 'quick' ? 'Quick Project' : 'Advanced Project'}
             </span>
             {#if project.verificationStatus === 'verified'}
-              <span class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+              <span class="inline-flex items-center gap-1 rounded-full bg-[#5B3DF5] px-2.5 py-0.5 text-[11px] font-extrabold text-white">
                 <Icon name="shield-check" size={12} />
                 <span>Verified by {project.verifiedByName ?? 'Supervisor'}</span>
               </span>
@@ -276,7 +276,7 @@
               {project.sector}
             </span>
             {#if project.trl ?? project.sectionData?.additionalInfo?.trl}
-              <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700">
+              <span class="rounded-full border border-[#C4B5FD] bg-[#F5F3FF] px-2.5 py-0.5 text-[11px] font-extrabold text-[#5B3DF5]">
                 TRL {project.trl ?? project.sectionData?.additionalInfo?.trl}
               </span>
             {/if}
@@ -467,7 +467,7 @@
           {#if project.trl ?? project.sectionData?.additionalInfo?.trl}
             <div>
               <span class="block text-[11px] font-bold text-slate-500">Technology Readiness Level</span>
-              <strong class="text-xs font-bold text-emerald-700">
+              <strong class="text-xs font-bold text-[#5B3DF5]">
                 TRL {project.trl ?? project.sectionData?.additionalInfo?.trl}
               </strong>
             </div>

@@ -1043,26 +1043,26 @@
       {#if incomingVerifications.length > 0}
         <section class="flex flex-col gap-2" aria-label="Pending supervisor verification requests">
           {#each incomingVerifications as req (req.id)}
-            <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C4B5FD] bg-[#F5F3FF] px-4 py-3 shadow-xs">
               <div class="flex min-w-0 items-center gap-3">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] text-white">
                   <Icon name="shield-check" size={18} />
                 </span>
                 <div class="min-w-0">
-                  <p class="text-sm font-bold text-emerald-950">
+                  <p class="text-sm font-bold text-[#1E1B4B]">
                     {req.requesterName ?? 'A Collab47 member'} requested your
                     {req.supervisorType === 'industry' ? 'Industry' : 'Academic'} Supervisor verification for
                     "{req.projectTitle ?? 'Project Portfolio'}"
                   </p>
                   {#if req.requestNote}
-                    <p class="truncate text-xs text-emerald-800">"{req.requestNote}"</p>
+                    <p class="truncate text-xs text-[#4C1D95]">"{req.requestNote}"</p>
                   {/if}
                 </div>
               </div>
               <div class="flex shrink-0 items-center gap-2">
                 <a
                   href={req.projectShortId ? `/portfolio/${req.projectShortId}` : `/projects/${req.projectId}`}
-                  class="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white no-underline shadow-xs transition hover:bg-emerald-700 hover:no-underline"
+                  class="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] px-3.5 py-1.5 text-xs font-bold text-white no-underline shadow-xs transition hover:brightness-105 hover:no-underline"
                 >
                   <Icon name="external-link" size={13} />
                   <span>Review &amp; Verify</span>

@@ -3160,9 +3160,9 @@
                     <div class="rounded-2xl border border-[#DDD6FE] bg-[#FAF9FF] p-4">
                       <div class="flex flex-col gap-3">
                         {#each [
-                          { phase: 'DEPLOYMENT', color: 'bg-amber-500 text-white', labelColor: 'text-amber-600', levels: TRL_OPTIONS.filter((o) => o.phase === 'DEPLOYMENT').reverse() },
-                          { phase: 'DEVELOPMENT', color: 'bg-orange-500 text-white', labelColor: 'text-orange-600', levels: TRL_OPTIONS.filter((o) => o.phase === 'DEVELOPMENT').reverse() },
-                          { phase: 'RESEARCH', color: 'bg-[#6D4AFF] text-white', labelColor: 'text-[#6D4AFF]', levels: TRL_OPTIONS.filter((o) => o.phase === 'RESEARCH').reverse() },
+                          { phase: 'DEPLOYMENT', color: 'bg-[#3B0764] text-white', labelColor: 'text-[#3B0764]', levels: TRL_OPTIONS.filter((o) => o.phase === 'DEPLOYMENT').reverse() },
+                          { phase: 'DEVELOPMENT', color: 'bg-[#5B3DF5] text-white', labelColor: 'text-[#5B3DF5]', levels: TRL_OPTIONS.filter((o) => o.phase === 'DEVELOPMENT').reverse() },
+                          { phase: 'RESEARCH', color: 'bg-[#8B5CF6] text-white', labelColor: 'text-[#7C3AED]', levels: TRL_OPTIONS.filter((o) => o.phase === 'RESEARCH').reverse() },
                         ] as group (group.phase)}
                           <div class="grid grid-cols-1 gap-2 sm:grid-cols-[120px_1fr] sm:items-center">
                             <span class="text-xs font-extrabold tracking-wider uppercase {group.labelColor}">
@@ -3252,8 +3252,8 @@
                   </div>
                   <span
                     class="rounded-full px-3 py-1 text-xs font-extrabold {allStepValidationFailures.length === 0
-                      ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border border-amber-200 bg-amber-50 text-amber-800'}"
+                      ? 'border border-[#C4B5FD] bg-[#EDE9FE] text-[#4C1D95]'
+                      : 'border border-[#DDD6FE] bg-[#F5F3FF] text-[#6D28D9]'}"
                   >
                     {7 - allStepValidationFailures.length} / 7 steps ready
                   </span>
@@ -3267,7 +3267,7 @@
                       type="button"
                       onclick={() => selectStep(st.step)}
                       class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs transition {done
-                        ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:border-emerald-300'
+                        ? 'border-[#C4B5FD] bg-[#F5F3FF] text-[#1E1B4B] hover:border-[#7C3AED]'
                         : hasAttemptedFinalSubmit
                           ? 'border-rose-300 bg-rose-50/80 text-rose-900 hover:border-rose-400'
                           : 'border-[#E8EAF6] bg-[#FAF9FF] text-[#1E1B4B] hover:border-[#C4B5FD]'}"
@@ -3277,10 +3277,10 @@
                           name={done ? 'check-circle' : 'alert-circle'}
                           size={16}
                           class={done
-                            ? 'shrink-0 text-emerald-600'
+                            ? 'shrink-0 text-[#5B3DF5]'
                             : hasAttemptedFinalSubmit
                               ? 'shrink-0 text-rose-600'
-                              : 'shrink-0 text-amber-600'}
+                              : 'shrink-0 text-[#8B5CF6]'}
                         />
                         <div class="min-w-0">
                           <strong class="block truncate font-extrabold">
@@ -3404,7 +3404,7 @@
 
                   <div class="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-2 sm:divide-x sm:divide-[#DDD6FE]">
                     <div class="flex items-center gap-3 text-xs font-semibold text-[#1E1B4B]">
-                      <Icon name="check-circle" size={24} class="shrink-0 text-emerald-600" />
+                      <Icon name="check-circle" size={24} class="shrink-0 text-[#5B3DF5]" />
                       <span>
                         The portfolio link has been saved in your profile under
                         <a href="/projects" class="font-extrabold text-[#5B3DF5] hover:underline">“My Projects”</a>.

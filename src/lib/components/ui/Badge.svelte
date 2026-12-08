@@ -5,6 +5,7 @@
     base: 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold leading-snug',
     variants: {
       tone: {
+        violet: 'bg-[#F5F3FF] text-[#5B3DF5] border-[#DDD6FE]',
         saffron: 'bg-logo-saffron-soft text-logo-saffron border-logo-saffron-border',
         moss: 'bg-logo-green-soft text-logo-green border-logo-green-border',
         ember: 'bg-rose-50 text-rose-700 border-rose-200',

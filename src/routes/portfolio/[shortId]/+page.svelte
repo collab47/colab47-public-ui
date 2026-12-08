@@ -256,7 +256,7 @@
             onclick={() => void togglePortfolioVisibility()}
             class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition disabled:opacity-60 {project.visibility === 'private'
               ? 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'}"
+              : 'border-[#C4B5FD] bg-[#F5F3FF] text-[#5B3DF5] hover:bg-[#EDE9FE]'}"
           >
             <Icon name={project.visibility === 'private' ? 'lock' : 'globe'} size={14} />
             <span>{project.visibility === 'private' ? 'Private (Switch to Public)' : 'Public (Switch to Private)'}</span>
@@ -289,20 +289,20 @@
   {:else}
     <!-- Supervisor Verification Review Panel (visible only to the assigned pending supervisor) -->
     {#if pendingVerificationForViewer}
-      <section class="rounded-3xl border-2 border-emerald-300 bg-emerald-50/80 p-5 shadow-xs print:hidden">
+      <section class="rounded-3xl border-2 border-[#C4B5FD] bg-[#F5F3FF] p-5 shadow-xs print:hidden">
         <div class="flex items-start gap-3">
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] text-white">
             <Icon name="shield-check" size={20} />
           </span>
           <div class="min-w-0 flex-1">
-            <h2 class="text-base font-extrabold text-emerald-950">
+            <h2 class="text-base font-extrabold text-[#1E1B4B]">
               Supervisor Verification Requested ({pendingVerificationForViewer.supervisorType === 'industry' ? 'Industry' : 'Academic'} Supervisor)
             </h2>
-            <p class="mt-0.5 text-xs text-emerald-900">
+            <p class="mt-0.5 text-xs text-slate-700">
               {project.authorName} sent this portfolio to you for verification. Review the project details below and confirm if it authentically represents their work.
             </p>
             {#if pendingVerificationForViewer.requestNote}
-              <p class="mt-2 rounded-xl border border-emerald-200 bg-white/80 px-3 py-2 text-xs italic text-emerald-900">
+              <p class="mt-2 rounded-xl border border-[#DDD6FE] bg-white px-3 py-2 text-xs italic text-[#1E1B4B]">
                 Note from submitter: "{pendingVerificationForViewer.requestNote}"
               </p>
             {/if}
@@ -311,13 +311,13 @@
                 type="text"
                 bind:value={verifyScope}
                 placeholder="Scope reviewed (e.g., Prototype demo & lab log)"
-                class="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-emerald-600"
+                class="rounded-xl border border-[#C4B5FD] bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#5B3DF5]"
               />
               <input
                 type="text"
                 bind:value={verifyRemarks}
                 placeholder="Optional supervisor remarks..."
-                class="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-emerald-600"
+                class="rounded-xl border border-[#C4B5FD] bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#5B3DF5]"
               />
             </div>
             <div class="mt-3 flex flex-wrap items-center gap-2">
@@ -325,7 +325,7 @@
                 type="button"
                 disabled={respondingVerification}
                 onclick={() => void handleSupervisorDecision('verify')}
-                class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:brightness-105 disabled:opacity-60"
               >
                 <Icon name="check-circle" size={14} />
                 <span>{respondingVerification ? 'Submitting...' : 'Verify Portfolio'}</span>
@@ -366,7 +366,7 @@
 
         <div class="mt-4 flex flex-wrap items-center gap-2">
           {#if project.verificationStatus === 'verified'}
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 text-xs font-extrabold text-white shadow-xs">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5B3DF5] to-[#7C3AED] px-3 py-1 text-xs font-extrabold text-white shadow-xs">
               <Icon name="shield-check" size={13} />
               <span>
                 Verified by {project.verifiedByName ?? 'Supervisor'} ·
@@ -374,7 +374,7 @@
               </span>
             </span>
           {:else if project.verificationStatus === 'pending'}
-            <span class="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-3 py-0.5 text-xs font-bold text-amber-800">
+            <span class="inline-flex items-center gap-1 rounded-full border border-[#C4B5FD] bg-[#F5F3FF] px-3 py-0.5 text-xs font-bold text-[#6D28D9]">
               <Icon name="clock" size={12} />
               <span>Verification Pending</span>
             </span>
@@ -385,7 +385,7 @@
               <span>Private Portfolio</span>
             </span>
           {/if}
-          <Badge tone={project.workbenchStatus === 'completed' ? 'moss' : 'saffron'}>
+          <Badge tone="violet">
             {project.workbenchStatus === 'idea'
               ? 'Idea Stage'
               : project.workbenchStatus === 'completed'
@@ -393,7 +393,7 @@
                 : 'Ongoing'}
           </Badge>
           {#if resolvedTrl}
-            <span class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-0.5 text-xs font-extrabold text-emerald-700">
+            <span class="rounded-full border border-[#C4B5FD] bg-[#EDE9FE] px-3 py-0.5 text-xs font-extrabold text-[#4C1D95]">
               TRL {resolvedTrl}
             </span>
           {/if}
@@ -854,12 +854,12 @@
             </h2>
 
             {#if resolvedTrl !== null}
-              <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
-                <h3 class="flex items-center gap-1.5 text-xs font-extrabold uppercase text-emerald-700">
+              <div class="rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] px-4 py-3">
+                <h3 class="flex items-center gap-1.5 text-xs font-extrabold uppercase text-[#5B3DF5]">
                   <Icon name="bar-chart-up" size={14} />
                   <span>Technology Readiness Level (TRL)</span>
                 </h3>
-                <p class="mt-1 text-sm font-bold text-emerald-950">
+                <p class="mt-1 text-sm font-bold text-[#1E1B4B]">
                   {TRL_DESCRIPTIONS[resolvedTrl] ?? `TRL ${resolvedTrl}`}
                 </p>
               </div>

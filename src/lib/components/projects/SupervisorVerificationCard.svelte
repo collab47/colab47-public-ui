@@ -109,7 +109,7 @@
 <div class="flex flex-col gap-4 rounded-2xl border border-[#C4B5FD] bg-white p-5 sm:p-6">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="flex items-start gap-3">
-      <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+      <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDE9FE] text-[#5B3DF5]">
         <Icon name="shield-check" size={22} />
       </span>
       <div>
@@ -127,22 +127,22 @@
     </div>
 
     {#if verificationStatus === 'verified'}
-      <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-800">
-        <Icon name="check-circle" size={14} class="text-emerald-600" />
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-[#6D4AFF] bg-[#EDE9FE] px-3 py-1 text-xs font-extrabold text-[#4C1D95]">
+        <Icon name="check-circle" size={14} class="text-[#5B3DF5]" />
         <span>Verified Portfolio</span>
       </span>
     {:else if verificationStatus === 'pending'}
-      <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-extrabold text-amber-800">
-        <Icon name="clock" size={14} class="text-amber-600" />
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-[#C4B5FD] bg-[#F5F3FF] px-3 py-1 text-xs font-extrabold text-[#6D28D9]">
+        <Icon name="clock" size={14} class="text-[#7C3AED]" />
         <span>Verification Pending</span>
       </span>
     {/if}
   </div>
 
   {#if verificationStatus === 'verified' && verifiedByName}
-    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-950">
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C4B5FD] bg-[#F5F3FF] px-4 py-3 text-xs text-[#1E1B4B]">
       <div class="flex items-center gap-2">
-        <Icon name="check-circle" size={16} class="shrink-0 text-emerald-600" />
+        <Icon name="check-circle" size={16} class="shrink-0 text-[#5B3DF5]" />
         <span>
           Verified by <strong>{verifiedByName}</strong>
           {#if verifiedByHandle}(@{verifiedByHandle}){/if}
@@ -150,7 +150,7 @@
         </span>
       </div>
       {#if verifiedAt}
-        <span class="text-[11px] font-semibold text-emerald-700">
+        <span class="text-[11px] font-semibold text-[#5B3DF5]">
           {new Date(verifiedAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })}
         </span>
       {/if}
@@ -173,10 +173,10 @@
           </div>
           <span
             class="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold capitalize {v.status === 'verified'
-              ? 'bg-emerald-100 text-emerald-800'
+              ? 'bg-[#EDE9FE] text-[#4C1D95]'
               : v.status === 'rejected'
                 ? 'bg-rose-100 text-rose-700'
-                : 'bg-amber-100 text-amber-800'}"
+                : 'bg-[#F5F3FF] text-[#6D28D9]'}"
           >
             {v.status}
           </span>
@@ -242,12 +242,12 @@
       </div>
 
       {#if selectedSupervisor}
-        <div class="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs">
+        <div class="flex items-center justify-between gap-2 rounded-xl border border-[#C4B5FD] bg-[#F5F3FF] px-3 py-2 text-xs">
           <div class="flex items-center gap-2">
             <Avatar name={selectedSupervisor.name} src={selectedSupervisor.avatarUrl} size="xs" />
             <div>
-              <strong class="text-emerald-950">{selectedSupervisor.name}</strong>
-              <span class="text-emerald-700">
+              <strong class="text-[#1E1B4B]">{selectedSupervisor.name}</strong>
+              <span class="text-[#5B3DF5]">
                 (@{selectedSupervisor.handle} · {selectedSupervisor.accountType})
               </span>
             </div>
@@ -324,7 +324,7 @@
         type="button"
         disabled={submitting}
         onclick={() => void handleSendRequest()}
-        class="inline-flex cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:brightness-105 disabled:opacity-60"
+        class="inline-flex cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-[#5B3DF5] via-[#6D4AFF] to-[#7C3AED] px-5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:brightness-105 disabled:opacity-60"
       >
         <Icon name="shield-check" size={14} />
         <span>{submitting ? 'Sending...' : 'Send for Verification'}</span>
